@@ -2,6 +2,7 @@ package com.hipro.school.backend.config;
 
 import java.util.Arrays;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.cors.CorsConfiguration;
@@ -12,6 +13,10 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
+
+	// Same directory FileUploaderService writes to, so each deployment serves its own uploads.
+	@Value("${file.upload-dir:/opt/upload-files/}")
+	private String uploadDir;
 
 //	@Bean
 //	CorsConfigurationSource corsConfigurationSource() {
@@ -44,6 +49,7 @@ public class WebConfig implements WebMvcConfigurer {
 	@Override
 	public void addResourceHandlers(ResourceHandlerRegistry registry) {
 		registry.addResourceHandler("/images/**").addResourceLocations("file:/var/www/images/travel-portal/");
-		registry.addResourceHandler("/uploads/**").addResourceLocations("file:/opt/upload-files/");
+		String location = uploadDir.endsWith("/") ? uploadDir : uploadDir + "/";
+		registry.addResourceHandler("/uploads/**").addResourceLocations("file:" + location);
 	}
 }
