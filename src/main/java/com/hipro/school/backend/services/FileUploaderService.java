@@ -35,8 +35,7 @@ public class FileUploaderService {
 			throw new IllegalArgumentException("Invalid file name: " + originalFilename);
 		}
 		// Create unique file name
-		String cleanedFilename = originalFilename.replaceAll("\\s+", "-"); // replaces all spaces
-		String uniqueFilename = Utils.generateRandomString(12) + "_" + cleanedFilename;
+		String uniqueFilename = Utils.generateRandomString(12) + "_" + shortSafeName(originalFilename);
 
 		// Target path like: /var/www/travel-portal/images/
 		Path targetDirectory = Paths.get(BASE_UPLOAD_DIR, folderName).normalize();
@@ -55,6 +54,28 @@ public class FileUploaderService {
 		return publicUrl;
 	}
 	
+	/**
+	 * URL-safe, length-capped version of the original name ("My Photo (1).JPEG" ->
+	 * "My-Photo-1-.jpeg"), so the public URL needs no escaping and stays short
+	 * enough for the 100-char image columns.
+	 */
+	static String shortSafeName(String originalFilename) {
+		String extension = StringUtils.getFilenameExtension(originalFilename);
+		String base = StringUtils.stripFilenameExtension(originalFilename);
+		base = base.replaceAll("[^A-Za-z0-9._-]+", "-");
+		if (base.length() > 20) {
+			base = base.substring(0, 20);
+		}
+		if (base.isBlank()) {
+			base = "file";
+		}
+		if (extension == null || extension.isBlank()) {
+			return base;
+		}
+		extension = extension.replaceAll("[^A-Za-z0-9]", "").toLowerCase();
+		return extension.isEmpty() ? base : base + "." + (extension.length() > 5 ? extension.substring(0, 5) : extension);
+	}
+
 	public boolean deleteFile(String publicUrl) {
 	    if (publicUrl == null || !publicUrl.startsWith(BASE_PUBLIC_URL)) {
 	        log.warn("⚠️ Cannot delete file. Invalid or external URL: {}", publicUrl);
