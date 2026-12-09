@@ -66,11 +66,9 @@ public class TransportStaffService {
 		}
 		validateLicenceForDrivers(request.getDesignation(), request.getLicenceExpiry());
 		String email = request.getEmail().toLowerCase();
-		userRepository.findByPhoneOrEmail(email, request.getMobileNumber()).ifPresent(existing -> {
-			if (existing.getEmail().equals(email)) {
-				throw new ServiceException("Email already registered: " + email);
-			}
-		});
+		if (userRepository.findByEmail(email).isPresent()) {
+			throw new ServiceException("Email already registered: " + email);
+		}
 
 		String rawPassword = Utils.generateRandomString(8);
 		User user = new User();

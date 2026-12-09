@@ -17,9 +17,6 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
 
 	Optional<User> findByEmail(String email);
 
-	@Query("SELECT u FROM User u WHERE (COALESCE(:email, '') = '' OR u.email = :email) OR (COALESCE(:phone, '') = '' OR u.phone = :phone)")
-	Optional<User> findByPhoneOrEmail(String email, String phone);
-
 	Optional<User> findByPhoneAndOtp(String phone, String opt);
 
 	// @Query("select u from User u where u.isAdmin=false and

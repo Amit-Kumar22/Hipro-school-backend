@@ -367,15 +367,11 @@ public class AuthenticationService {
 
 	}
 
+	// Only the email must be unique: a phone number is legitimately shared (a
+	// student and their parent, siblings, a teacher who is also a parent).
 	private void validateDuplicateUser(String email, String phone) {
-		Optional<User> checkUser = repository.findByPhoneOrEmail(email, phone);
-		if (checkUser.isPresent()) {
-			if (checkUser.get().getEmail().equals(email)) {
-				throw new RuntimeException("Email already registered: " + email);
-			}
-//			if (checkUser.get().getPhone().equals(phone)) {
-//				throw new RuntimeException("Phone already registered: " + phone);
-//			}
+		if (email != null && repository.findByEmail(email).isPresent()) {
+			throw new RuntimeException("Email already registered: " + email);
 		}
 	}
 
