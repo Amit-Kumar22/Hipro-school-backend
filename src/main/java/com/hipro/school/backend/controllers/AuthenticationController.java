@@ -43,6 +43,9 @@ public class AuthenticationController {
 	@Autowired
 	private AuthenticationService service;
 
+	@org.springframework.beans.factory.annotation.Value("${app.registration-enabled:false}")
+	private boolean registrationEnabled;
+
 	@Autowired
 	private WebsiteContentService websiteContentService;
 
@@ -53,6 +56,11 @@ public class AuthenticationController {
 	@PostMapping("/register")
 	public ResponseEntity<ApiResponse<Void>> schoolAdminRegister(@Valid @RequestBody RegisterRequest request) {
 		log.info(">> register({})", request.getEmail());
+		// Closed to the public: only a signed-in Super Admin may register an account,
+		// unless REGISTRATION_ENABLED=true is set (used once to bootstrap a new school).
+		if (!registrationEnabled && !AuthDetailsProvider.hasRole("SUPERADMIN")) {
+			throw new org.springframework.security.access.AccessDeniedException("Registration is closed.");
+		}
 		return ResponseEntity.ok(service.schoolAdminRegister(request));
 	}
 

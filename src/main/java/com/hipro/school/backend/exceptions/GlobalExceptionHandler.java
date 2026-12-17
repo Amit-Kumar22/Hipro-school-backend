@@ -10,6 +10,9 @@ import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -47,6 +50,14 @@ public class GlobalExceptionHandler {
 		ErrorDetails errorDetails = new ErrorDetails(new Date(), "Endpoint not found",
 				webRequest.getDescription(false));
 		return new ResponseEntity<>(errorDetails, HttpStatus.NOT_FOUND);
+	}
+
+	@ExceptionHandler({ BadCredentialsException.class, DisabledException.class, LockedException.class })
+	public ResponseEntity<ErrorDetails> handleBadCredentials(Exception ex, WebRequest webRequest) {
+		String message = ex instanceof BadCredentialsException ? "Invalid email or password."
+				: "This account is disabled. Please contact the school admin.";
+		return new ResponseEntity<>(new ErrorDetails(new Date(), message, webRequest.getDescription(false)),
+				HttpStatus.UNAUTHORIZED);
 	}
 
 	@ExceptionHandler(AccessDeniedException.class)

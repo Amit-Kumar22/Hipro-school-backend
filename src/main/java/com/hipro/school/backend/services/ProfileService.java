@@ -99,8 +99,8 @@ public class ProfileService {
 		authenticationService.studentAdmissionForm(request);
 	}
 
-	public void saveTeacherDetails(StaffUserRequest request, String email) {
-		authenticationService.saveTeacherDetails(request, email);
+	public String saveTeacherDetails(StaffUserRequest request, String email) {
+		return authenticationService.saveTeacherDetails(request, email);
 	}
 
 	public String logout(String email) {

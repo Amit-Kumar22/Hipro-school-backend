@@ -328,11 +328,17 @@ public class AuthenticationService {
 	}
 
 	// Delivery Boy Register
+	/** Creates the staff login and returns its one-time temporary password (shown once to the admin). */
 	@Transactional
-	public void saveTeacherDetails(StaffUserRequest request, String email) {
+	public String saveTeacherDetails(StaffUserRequest request, String email) {
 		// 1. Validate duplicate user
 		validateDuplicateUser(request.getEmail(), request.getPhoneNumber());
-		String password = Utils.generateRandomString(8);
+		Role creatorRole = repository.findByEmail(email).map(User::getRole).orElse(null);
+		if ((request.getRole() == Role.ADMIN || request.getRole() == Role.PRINCIPAL || request.getRole() == Role.SUPERADMIN)
+				&& creatorRole != Role.SUPERADMIN) {
+			throw new ServiceException("Only a Super Admin can create " + request.getRole() + " accounts.");
+		}
+		String password = generateTemporaryPassword();
 		User user = createUser(request.getName(), request.getEmail(), request.getPhoneNumber(), password,
 				request.getRole());
 		user.setStatus(UserStatus.ACTIVE);
@@ -364,7 +370,43 @@ public class AuthenticationService {
 		emailrequest.setTo(request.getEmail());
 		emailrequest.setToken(null);
 		// emailService.sendEmail(emailrequest, model);
+		return password;
+	}
 
+	/**
+	 * Sets a new temporary password for a user and returns it, so an admin can
+	 * hand it over. Super Admin accounts can't be reset this way (they change
+	 * their own password from Profile); Admin/Principal accounts only by a Super Admin.
+	 */
+	@Transactional
+	public String resetPasswordByAdmin(Long userId, String requesterEmail) {
+		User requester = repository.findByEmail(requesterEmail)
+				.orElseThrow(() -> new ResourceNotFoundException("User not found."));
+		User target = repository.findById(userId)
+				.orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
+		if (target.getRole() == Role.SUPERADMIN) {
+			throw new ServiceException("A Super Admin password can only be changed by its owner from the Profile page.");
+		}
+		if ((target.getRole() == Role.ADMIN || target.getRole() == Role.PRINCIPAL) && requester.getRole() != Role.SUPERADMIN) {
+			throw new ServiceException("Only a Super Admin can reset an Admin or Principal password.");
+		}
+		String password = generateTemporaryPassword();
+		target.setPassword(passwordEncoder.encode(password));
+		repository.save(target);
+		log.info("Password reset for user {} by {}", userId, requesterEmail);
+		return password;
+	}
+
+	private static final String TEMP_PASSWORD_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+
+	/** 10 characters, no look-alike letters (0/O, 1/l/I), so it's easy to read out and type. */
+	private static String generateTemporaryPassword() {
+		java.security.SecureRandom random = new java.security.SecureRandom();
+		StringBuilder sb = new StringBuilder(10);
+		for (int i = 0; i < 10; i++) {
+			sb.append(TEMP_PASSWORD_CHARS.charAt(random.nextInt(TEMP_PASSWORD_CHARS.length())));
+		}
+		return sb.toString();
 	}
 
 	// Only the email must be unique: a phone number is legitimately shared (a

@@ -33,7 +33,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 	@Autowired
 	private  TokenRepository tokenRepository;
 	
-	public static String CURRENT_USER = ""; 
+	// The signed-in user is read per request from the SecurityContext — see AuthDetailsProvider.getLoggedEmail().
 	
 	@Override
 	protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response,
@@ -43,10 +43,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 			return;
 		}
 		
-		System.out.println("==== JWT FILTER ====");
-		System.out.println("Path: " + request.getServletPath());
-		 String authHeader = request.getHeader("Authorization");
-		System.out.println("Authorization: " + authHeader);
+		String authHeader = request.getHeader("Authorization");
 		
 		final String jwt;
 		final String userEmail;
@@ -63,13 +60,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 			if (jwtService.isTokenValid(jwt, userDetails)) {
 				UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(userDetails,
 						null, userDetails.getAuthorities());
-				//Getting Current User Email Address
-				CURRENT_USER=userDetails.getUsername();
 				authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 				SecurityContextHolder.getContext().setAuthentication(authToken);
 			}
 		}
-		System.out.println("Email: " + userEmail);
 		filterChain.doFilter(request, response);
 	}
 }

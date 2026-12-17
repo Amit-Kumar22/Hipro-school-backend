@@ -1,10 +1,14 @@
 package com.hipro.school.backend.controllers;
 
+import java.util.Map;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,6 +25,7 @@ import com.hipro.school.backend.entities.Role;
 import com.hipro.school.backend.entities.Student;
 import com.hipro.school.backend.entities.Teacher;
 import com.hipro.school.backend.security.AuthDetailsProvider;
+import com.hipro.school.backend.services.AuthenticationService;
 import com.hipro.school.backend.services.ProfileService;
 import com.hipro.school.backend.services.transport.TransportStaffService;
 
@@ -37,6 +42,9 @@ public class AdminController {
 
 	@Autowired
 	private ProfileService profileService;
+
+	@Autowired
+	private AuthenticationService authenticationService;
 
 	@Autowired
 	private TransportStaffService transportStaffService;
@@ -69,12 +77,24 @@ public class AdminController {
 	}
 
 	@Operation(summary = "Create a new staff member", description = "Creates a new staff account using the StaffUserRequest request body for the currently logged-in admin user.")
+	@PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN', 'PRINCIPAL')")
 	@PostMapping("/add-staff")
-	public ResponseEntity<ApiResponse<String>> saveTeacherDetails(@Valid @RequestBody StaffUserRequest request) {
+	public ResponseEntity<ApiResponse<Map<String, String>>> saveTeacherDetails(@Valid @RequestBody StaffUserRequest request) {
 		log.info("API: Create NewUser with email {}", request.getEmail());
 		String email = AuthDetailsProvider.getLoggedEmail();
-		profileService.saveTeacherDetails(request, email);
-		return ResponseEntity.ok(ApiResponse.success(HttpStatus.CREATED, "Staff detail successfully added!", null));
+		String temporaryPassword = profileService.saveTeacherDetails(request, email);
+		return ResponseEntity.ok(ApiResponse.success(HttpStatus.CREATED, "Staff detail successfully added!",
+				Map.of("email", request.getEmail(), "temporaryPassword", temporaryPassword)));
+	}
+
+	@Operation(summary = "Reset a user's password", description = "Sets a new temporary password for the user and returns it once. Admin/Principal accounts need a Super Admin; Super Admin accounts can't be reset here.")
+	@PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN', 'PRINCIPAL')")
+	@PostMapping("/users/{userId}/reset-password")
+	public ResponseEntity<ApiResponse<Map<String, String>>> resetPassword(@PathVariable Long userId) {
+		log.info("API: reset password for user {}", userId);
+		String temporaryPassword = authenticationService.resetPasswordByAdmin(userId, AuthDetailsProvider.getLoggedEmail());
+		return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Password reset successfully.",
+				Map.of("temporaryPassword", temporaryPassword)));
 	}
 
 	@Operation(summary = "Create a new driver", description = "Creates a driver login (DRIVER role) in the user table and the linked driver profile in the transport_staff table in a single call. Share the returned temporary password with the driver.")
