@@ -74,14 +74,18 @@ public class AdminDashboardService {
 		// AFTER: 2 queries (1 aggregated SUM + 1 GROUP BY status)
 
 		Object[] sums = studentFeeRepository.sumAmountsAggregated();
-		BigDecimal totalFeeAmount = sums[0] != null ? (BigDecimal) sums[0] : BigDecimal.ZERO;
-		BigDecimal totalCollectedAmount = sums[1] != null ? (BigDecimal) sums[1] : BigDecimal.ZERO;
-		BigDecimal totalPendingAmount = sums[2] != null ? (BigDecimal) sums[2] : BigDecimal.ZERO;
+		// A single-row multi-column query comes back wrapped as Object[]{ Object[]{...} }.
+		if (sums != null && sums.length == 1 && sums[0] instanceof Object[] row) {
+			sums = row;
+		}
+		BigDecimal totalFeeAmount = toBigDecimal(sums, 0);
+		BigDecimal totalCollectedAmount = toBigDecimal(sums, 1);
+		BigDecimal totalPendingAmount = toBigDecimal(sums, 2);
 
 		List<Object[]> statusCounts = studentFeeRepository.countGroupByStatus();
 		Map<FeeStatus, Long> countMap = new HashMap<>();
 		for (Object[] row : statusCounts) {
-			countMap.put((FeeStatus) row[0], (Long) row[1]);
+			countMap.put((FeeStatus) row[0], ((Number) row[1]).longValue());
 		}
 
 		BigDecimal totalOverdueAmount = studentFeeRepository.sumDueAmountsByStatuses(List.of(FeeStatus.OVERDUE));
@@ -180,7 +184,8 @@ public class AdminDashboardService {
 
 		List<Object[]> dbResults = paymentRepository.sumRevenueGroupByMonth(startDate);
 
-		Map<String, RevenueTrendResponse> trendMap = new HashMap<>();
+		// Insertion-ordered so the months come back oldest → newest.
+		Map<String, RevenueTrendResponse> trendMap = new java.util.LinkedHashMap<>();
 		for (int i = months - 1; i >= 0; i--) {
 			YearMonth month = currentMonth.minusMonths(i);
 			String key = month.getYear() + "-" + month.getMonthValue();
@@ -196,8 +201,8 @@ public class AdminDashboardService {
 		for (Object[] row : dbResults) {
 			int year = ((Number) row[0]).intValue();
 			int month = ((Number) row[1]).intValue();
-			BigDecimal revenue = row[2] != null ? (BigDecimal) row[2] : BigDecimal.ZERO;
-			long paymentCount = row[3] != null ? (Long) row[3] : 0L;
+			BigDecimal revenue = toBigDecimal(row, 2);
+			long paymentCount = row[3] != null ? ((Number) row[3]).longValue() : 0L;
 
 			String key = year + "-" + month;
 			RevenueTrendResponse existing = trendMap.get(key);
@@ -208,6 +213,14 @@ public class AdminDashboardService {
 		}
 
 		return new ArrayList<>(trendMap.values());
+	}
+
+	private static BigDecimal toBigDecimal(Object[] values, int index) {
+		if (values == null || values.length <= index || values[index] == null) {
+			return BigDecimal.ZERO;
+		}
+		Object value = values[index];
+		return value instanceof BigDecimal decimal ? decimal : new BigDecimal(value.toString());
 	}
 
 	private RecentNoticeResponse mapToNoticeResponse(com.hipro.school.backend.entities.NoticeBoard notice) {

@@ -11,6 +11,7 @@ import static com.hipro.school.backend.enums.Permission.SUPERADMIN_READ;
 import static com.hipro.school.backend.enums.Permission.SUPERADMIN_UPDATE;
 import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
+import static org.springframework.http.HttpMethod.PATCH;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
 import static org.springframework.security.config.http.SessionCreationPolicy.STATELESS;
@@ -38,6 +39,24 @@ import lombok.RequiredArgsConstructor;
 @EnableMethodSecurity
 public class SecurityConfiguration {
 
+	private static final String[] SCHOOL_ADMINS = { "SUPERADMIN", "ADMIN", "PRINCIPAL" };
+	private static final String[] TEACHING_STAFF = { "SUPERADMIN", "ADMIN", "PRINCIPAL", "TEACHER" };
+
+	/** Every method — only school admins use these screens. */
+	private static final String[] SCHOOL_ADMIN_ONLY = { "/v1/admin/**", "/v1/staff-permissions/**",
+			"/v1/access-attribute/**", "/v1/staff-salary-templates/**", "/v1/school-leads/**" };
+
+	/** Changes need a school admin; reads stay open to signed-in users (the site, panels and dashboards read them). */
+	private static final String[] SCHOOL_ADMIN_WRITES = { "/v1/website-*/**", "/v1/about-us/**", "/v1/colour-theme/**",
+			"/v1/youtube-testimonial/**", "/v1/school/**", "/v1/class/**", "/v1/subject/**", "/v1/class-subjects/**",
+			"/v1/fee-structures/**", "/v1/student-fees/**", "/v1/student-concessions/**", "/v1/staff-salaries/**",
+			"/v1/periods/**", "/v1/weekly-timetables/**", "/v1/holiday/**", "/v1/student-class-sections/**",
+			"/v1/student-subject-section-mapping/**", "/v1/student/**" };
+
+	/** Teachers create exams, questions, results and notices too. */
+	private static final String[] TEACHING_WRITES = { "/v1/exams/**", "/v1/exam-results/**", "/v1/questions/**",
+			"/v1/exam-questions/**", "/v1/notice-boards/**", "/v1/announcements/**" };
+
 	private static final String[] WHITE_LIST_URL = { "/v1/auth/**", "/v2/api-docs","/v1/free/**", "/v3/api-docs","/api/upload/**","/health",
 			"/v1/website-content/**", "/v3/api-docs/**", "/swagger-resources", "/swagger-resources/**", "/configuration/ui",
 			"/configuration/security", "/swagger-ui/**", "/webjars/**", "/swagger-ui.html", "/ws", "/ws/**", "/uploads/**" };
@@ -63,6 +82,17 @@ public class SecurityConfiguration {
 						.hasAnyAuthority(ADMIN_DELETE.name(), SUPERADMIN_DELETE.name())
 						//.requestMatchers(POST, "/v1/ai/search")
 						//.hasAnyAuthority(ADMIN_READ.name(), SUPERADMIN_READ.name())
+						// School management: Super Admin, Admin and Principal only.
+						.requestMatchers(SCHOOL_ADMIN_ONLY).hasAnyRole(SCHOOL_ADMINS)
+						.requestMatchers(POST, SCHOOL_ADMIN_WRITES).hasAnyRole(SCHOOL_ADMINS)
+						.requestMatchers(PUT, SCHOOL_ADMIN_WRITES).hasAnyRole(SCHOOL_ADMINS)
+						.requestMatchers(PATCH, SCHOOL_ADMIN_WRITES).hasAnyRole(SCHOOL_ADMINS)
+						.requestMatchers(DELETE, SCHOOL_ADMIN_WRITES).hasAnyRole(SCHOOL_ADMINS)
+						// Teaching content: school admins and teachers can change it; everyone signed in can read.
+						.requestMatchers(POST, TEACHING_WRITES).hasAnyRole(TEACHING_STAFF)
+						.requestMatchers(PUT, TEACHING_WRITES).hasAnyRole(TEACHING_STAFF)
+						.requestMatchers(PATCH, TEACHING_WRITES).hasAnyRole(TEACHING_STAFF)
+						.requestMatchers(DELETE, TEACHING_WRITES).hasAnyRole(TEACHING_STAFF)
 						.anyRequest().authenticated())
 				.sessionManagement(session -> session.sessionCreationPolicy(STATELESS))
 				.authenticationProvider(authenticationProvider)
