@@ -69,7 +69,42 @@ public class WebsiteSettingService {
 		if (request.getWhiteColor() != null) {
 			websiteSetting.setWhiteColor(request.getWhiteColor());
 		}
+		// Optional copy fields: null leaves the stored value alone, blank clears it.
+		if (request.getAboutText() != null) {
+			websiteSetting.setAboutText(blankToNull(request.getAboutText()));
+		}
+		if (request.getBrochureUrl() != null) {
+			websiteSetting.setBrochureUrl(blankToNull(request.getBrochureUrl()));
+		}
+		if (request.getBrochureLabel() != null) {
+			websiteSetting.setBrochureLabel(blankToNull(request.getBrochureLabel()));
+		}
+		if (request.getAcademicsTitle() != null) {
+			websiteSetting.setAcademicsTitle(blankToNull(request.getAcademicsTitle()));
+		}
+		if (request.getAcademicsDescription() != null) {
+			websiteSetting.setAcademicsDescription(blankToNull(request.getAcademicsDescription()));
+		}
+		if (request.getAdmissionTitle() != null) {
+			websiteSetting.setAdmissionTitle(blankToNull(request.getAdmissionTitle()));
+		}
+		if (request.getAdmissionDescription() != null) {
+			websiteSetting.setAdmissionDescription(blankToNull(request.getAdmissionDescription()));
+		}
+		if (request.getAdmissionSession() != null) {
+			websiteSetting.setAdmissionSession(blankToNull(request.getAdmissionSession()));
+		}
+		if (request.getAdmissionPopupEnabled() != null) {
+			websiteSetting.setAdmissionPopupEnabled(request.getAdmissionPopupEnabled());
+		}
+		if (request.getAdmissionPopupMessage() != null) {
+			websiteSetting.setAdmissionPopupMessage(blankToNull(request.getAdmissionPopupMessage()));
+		}
 		return websiteSetting;
+	}
+
+	private static String blankToNull(String value) {
+		return value == null || value.isBlank() ? null : value.trim();
 	}
 
 	public WebsiteSetting getEntity(Long id) {

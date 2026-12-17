@@ -1,6 +1,9 @@
 package com.hipro.school.backend.config;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -18,6 +21,13 @@ public class WebConfig implements WebMvcConfigurer {
 	@Value("${file.upload-dir:/opt/upload-files/}")
 	private String uploadDir;
 
+	// Per-deployment extra origins (comma-separated), e.g. CORS_ALLOWED_ORIGINS=https://school.example
+	@Value("${cors.allowed-origins:}")
+	private String extraAllowedOrigins;
+
+	@Value("${origin.url:}")
+	private String originUrl;
+
 //	@Bean
 //	CorsConfigurationSource corsConfigurationSource() {
 //		CorsConfiguration configuration = new CorsConfiguration();
@@ -32,12 +42,18 @@ public class WebConfig implements WebMvcConfigurer {
 	@Bean
 	CorsConfigurationSource corsConfigurationSource() {
 		CorsConfiguration configuration = new CorsConfiguration();
-		configuration.setAllowedOrigins(Arrays.asList(
+		List<String> origins = new ArrayList<>(Arrays.asList(
 			"http://localhost:3000", "http://localhost:3008",
 			"http://localhost:7979", "http://localhost:5500",
 			"http://127.0.0.1:5500", "http://127.0.0.1:8080",
-			"http://76.13.245.49:3008","http://76.13.245.49:3008"
+			"http://76.13.245.49:3008"
 		));
+		Stream.concat(Arrays.stream(extraAllowedOrigins.split(",")), Stream.of(originUrl))
+			.map(String::trim)
+			.map(origin -> origin.endsWith("/") ? origin.substring(0, origin.length() - 1) : origin)
+			.filter(origin -> !origin.isEmpty() && !origins.contains(origin))
+			.forEach(origins::add);
+		configuration.setAllowedOrigins(origins);
 		configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
 		configuration.setAllowedHeaders(Arrays.asList("Authorization", "Requestor-Type", "Content-Type", "*"));
 		configuration.setAllowCredentials(true);

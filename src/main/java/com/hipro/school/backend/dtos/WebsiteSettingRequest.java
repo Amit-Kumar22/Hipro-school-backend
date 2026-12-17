@@ -42,4 +42,29 @@ public class WebsiteSettingRequest {
 
 	@Size(max = 20, message = "White color must not exceed 20 characters")
 	private String whiteColor;
+
+	private String aboutText;
+
+	@Size(max = 500, message = "Brochure URL must not exceed 500 characters")
+	private String brochureUrl;
+
+	@Size(max = 60, message = "Brochure label must not exceed 60 characters")
+	private String brochureLabel;
+
+	@Size(max = 150, message = "Academics title must not exceed 150 characters")
+	private String academicsTitle;
+
+	private String academicsDescription;
+
+	@Size(max = 150, message = "Admission title must not exceed 150 characters")
+	private String admissionTitle;
+
+	private String admissionDescription;
+
+	@Size(max = 50, message = "Admission session must not exceed 50 characters")
+	private String admissionSession;
+
+	private Boolean admissionPopupEnabled;
+
+	private String admissionPopupMessage;
 }

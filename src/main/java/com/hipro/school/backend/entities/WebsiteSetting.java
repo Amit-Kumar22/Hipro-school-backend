@@ -65,4 +65,40 @@ public class WebsiteSetting {
 	@Column(length = 20)
 	@Builder.Default
 	private String whiteColor = "#FFFFFF";
+
+	// ─── Public-site copy (all optional; blank hides or falls back) ───
+
+	/** Short "about the school" text used in the About block and the footer. */
+	@Column(columnDefinition = "TEXT")
+	private String aboutText;
+
+	/** Diary / prospectus / brochure PDF offered for download in the header, footer and admissions block. */
+	@Column(length = 500)
+	private String brochureUrl;
+
+	/** Button label for the brochure link, e.g. "Diary" or "Prospectus". */
+	@Column(length = 60)
+	private String brochureLabel;
+
+	@Column(length = 150)
+	private String academicsTitle;
+
+	@Column(columnDefinition = "TEXT")
+	private String academicsDescription;
+
+	@Column(length = 150)
+	private String admissionTitle;
+
+	@Column(columnDefinition = "TEXT")
+	private String admissionDescription;
+
+	/** Academic session admissions are open for, e.g. "2026–2027". */
+	@Column(length = 50)
+	private String admissionSession;
+
+	/** Shows the "Admissions open" popup on the home page. */
+	private Boolean admissionPopupEnabled;
+
+	@Column(columnDefinition = "TEXT")
+	private String admissionPopupMessage;
 }

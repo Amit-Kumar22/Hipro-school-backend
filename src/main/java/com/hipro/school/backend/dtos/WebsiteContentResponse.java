@@ -10,6 +10,7 @@ import com.hipro.school.backend.entities.WebsiteGalleryItem;
 import com.hipro.school.backend.entities.WebsiteHeader;
 import com.hipro.school.backend.entities.WebsiteHeroButton;
 import com.hipro.school.backend.entities.WebsiteHeroSlide;
+import com.hipro.school.backend.entities.WebsiteInfoItem;
 import com.hipro.school.backend.entities.WebsiteNavigationItem;
 import com.hipro.school.backend.entities.WebsiteSection;
 import com.hipro.school.backend.entities.WebsiteSetting;
@@ -61,5 +62,8 @@ public class WebsiteContentResponse {
 	private List<WebsiteTopper> toppers;
 
 	private List<WebsiteWhyChoosePoint> whyChoosePoints;
+
+	/** Programs, activities, admission steps/documents/notes, timings and uniform; filter by category. */
+	private List<WebsiteInfoItem> infoItems;
 
 }

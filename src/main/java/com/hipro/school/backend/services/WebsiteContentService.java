@@ -16,6 +16,7 @@ import com.hipro.school.backend.entities.WebsiteFeature;
 import com.hipro.school.backend.entities.WebsiteGalleryItem;
 import com.hipro.school.backend.entities.WebsiteHeroButton;
 import com.hipro.school.backend.entities.WebsiteHeroSlide;
+import com.hipro.school.backend.entities.WebsiteInfoItem;
 import com.hipro.school.backend.entities.WebsiteNavigationItem;
 import com.hipro.school.backend.entities.WebsiteSection;
 import com.hipro.school.backend.entities.WebsiteSocialLink;
@@ -31,6 +32,7 @@ import com.hipro.school.backend.repositories.WebsiteGalleryItemRepository;
 import com.hipro.school.backend.repositories.WebsiteHeaderRepository;
 import com.hipro.school.backend.repositories.WebsiteHeroButtonRepository;
 import com.hipro.school.backend.repositories.WebsiteHeroSlideRepository;
+import com.hipro.school.backend.repositories.WebsiteInfoItemRepository;
 import com.hipro.school.backend.repositories.WebsiteNavigationItemRepository;
 import com.hipro.school.backend.repositories.WebsiteSectionRepository;
 import com.hipro.school.backend.repositories.WebsiteSettingRepository;
@@ -92,6 +94,9 @@ public class WebsiteContentService {
 	private WebsiteWhyChoosePointRepository websiteWhyChoosePointRepository;
 
 	@Autowired
+	private WebsiteInfoItemRepository websiteInfoItemRepository;
+
+	@Autowired
 	private HolidayRepository holidayRepository;
 
 	@Transactional(readOnly = true)
@@ -141,7 +146,8 @@ public class WebsiteContentService {
 				.socialLinks(socialLinks).navigationItems(navigationItems).heroSlides(heroSlides)
 				.heroButtons(heroButtons).features(features).galleryItems(galleryItems).testimonials(testimonials)
 				.holiday(oh)
-				.statistics(statistics).toppers(toppers).whyChoosePoints(whyChoosePoints).build();
+				.statistics(statistics).toppers(toppers).whyChoosePoints(whyChoosePoints)
+				.infoItems(ordered(websiteInfoItemRepository.findAll(), WebsiteInfoItem::getDisplayOrder)).build();
 	}
 
 	private <T> List<T> ordered(List<T> items, Function<T, Integer> orderGetter) {

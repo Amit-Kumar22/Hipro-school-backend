@@ -30,7 +30,7 @@ import lombok.extern.slf4j.Slf4j;
  * caller then saves in whatever record needs it.
  */
 @Slf4j
-@Tag(name = "File Upload APIs", description = "Upload images/videos and get back a public URL")
+@Tag(name = "File Upload APIs", description = "Upload images, videos or PDFs and get back a public URL")
 @RestController
 @RequestMapping("/v1/files")
 @RequiredArgsConstructor
@@ -38,11 +38,12 @@ public class FileUploadController {
 
 	private static final Set<String> IMAGE_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp", "gif");
 	private static final Set<String> VIDEO_EXTENSIONS = Set.of("mp4", "webm", "mov");
+	private static final String PDF_EXTENSION = "pdf";
 	private static final String FOLDER_PATTERN = "[a-z0-9-]{1,40}";
 
 	private final FileUploaderService fileUploaderService;
 
-	@Operation(summary = "Upload an image or video", description = "Uploads one image (jpg, jpeg, png, webp, gif) or video (mp4, webm, mov) and returns its public URL. Admin roles only.")
+	@Operation(summary = "Upload an image, video or PDF", description = "Uploads one image (jpg, jpeg, png, webp, gif), video (mp4, webm, mov) or PDF and returns its public URL. Admin roles only.")
 	@PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN', 'PRINCIPAL')")
 	@PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public ResponseEntity<ApiResponse<Map<String, String>>> upload(@RequestParam("file") MultipartFile file,
@@ -58,8 +59,9 @@ public class FileUploadController {
 		String contentType = file.getContentType() == null ? "" : file.getContentType().toLowerCase(Locale.ROOT);
 		boolean image = IMAGE_EXTENSIONS.contains(extension) && contentType.startsWith("image/");
 		boolean video = VIDEO_EXTENSIONS.contains(extension) && contentType.startsWith("video/");
-		if (!image && !video) {
-			return badRequest("Only images (jpg, jpeg, png, webp, gif) or videos (mp4, webm, mov) are allowed.");
+		boolean pdf = PDF_EXTENSION.equals(extension) && contentType.equals("application/pdf");
+		if (!image && !video && !pdf) {
+			return badRequest("Only images (jpg, jpeg, png, webp, gif), videos (mp4, webm, mov) or PDF files are allowed.");
 		}
 
 		log.info(">> upload file: name={}, size={}, folder={}", file.getOriginalFilename(), file.getSize(), folder);
