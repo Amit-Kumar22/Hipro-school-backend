@@ -400,7 +400,7 @@ public class AuthenticationService {
 	private static final String TEMP_PASSWORD_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
 
 	/** 10 characters, no look-alike letters (0/O, 1/l/I), so it's easy to read out and type. */
-	private static String generateTemporaryPassword() {
+	static String generateTemporaryPassword() {
 		java.security.SecureRandom random = new java.security.SecureRandom();
 		StringBuilder sb = new StringBuilder(10);
 		for (int i = 0; i < 10; i++) {

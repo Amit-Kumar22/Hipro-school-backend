@@ -29,6 +29,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.logout.LogoutHandler;
 
+import com.hipro.school.backend.security.CompanyKeyFilter;
 import com.hipro.school.backend.security.JwtAuthenticationFilter;
 
 import lombok.RequiredArgsConstructor;
@@ -45,7 +46,7 @@ public class SecurityConfiguration {
 	/** Every method — only school admins use these screens. */
 	private static final String[] SCHOOL_ADMIN_ONLY = { "/v1/admin/**", "/v1/staff-permissions/**",
 			"/v1/access-attribute/**", "/v1/staff-salary-templates/**", "/v1/school-leads/**",
-			"/v1/branches/**" };
+			"/v1/branches/**", "/v1/ai/**" };
 
 	/** Changes need a school admin; reads stay open to signed-in users (the site, panels and dashboards read them). */
 	private static final String[] SCHOOL_ADMIN_WRITES = { "/v1/website-*/**", "/v1/about-us/**", "/v1/colour-theme/**",
@@ -64,6 +65,8 @@ public class SecurityConfiguration {
 			"/configuration/security", "/swagger-ui/**", "/webjars/**", "/swagger-ui.html", "/ws", "/ws/**", "/uploads/**" };
 	
 	private final JwtAuthenticationFilter jwtAuthFilter;
+
+	private final CompanyKeyFilter companyKeyFilter;
 	
 	private final AuthenticationProvider authenticationProvider;
 	
@@ -73,6 +76,7 @@ public class SecurityConfiguration {
 	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 		http.cors(Customizer.withDefaults()).csrf(AbstractHttpConfigurer::disable)
 				.authorizeHttpRequests(req -> req.requestMatchers(WHITE_LIST_URL).permitAll()
+						.requestMatchers("/v1/company/**").hasRole(CompanyKeyFilter.ROLE)
 						.requestMatchers("/api/v1/management/**").hasAnyRole(ADMIN.name())
 						.requestMatchers(GET, "/v1/management/**")
 						.hasAnyAuthority(ADMIN_READ.name(), SUPERADMIN_READ.name())
@@ -99,6 +103,7 @@ public class SecurityConfiguration {
 				.sessionManagement(session -> session.sessionCreationPolicy(STATELESS))
 				.authenticationProvider(authenticationProvider)
 				.addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+				.addFilterBefore(companyKeyFilter, JwtAuthenticationFilter.class)
 				.logout(logout -> logout.logoutUrl("/v1/auth/logout").addLogoutHandler(logoutHandler)
 						.logoutSuccessHandler(
 								(request, response, authentication) -> SecurityContextHolder.clearContext()));

@@ -37,6 +37,12 @@ public class GlobalExceptionHandler {
 		return new ResponseEntity<>(errorDetails, HttpStatus.NOT_FOUND);
 	}
 
+	@ExceptionHandler(FeatureDisabledException.class)
+	public ResponseEntity<ErrorDetails> handleFeatureDisabled(FeatureDisabledException ex, WebRequest webRequest) {
+		return new ResponseEntity<>(new ErrorDetails(new Date(), ex.getMessage(), webRequest.getDescription(false)),
+				HttpStatus.FORBIDDEN);
+	}
+
 	@ExceptionHandler(ServiceException.class)
 	public ResponseEntity<Object> handleConflictException(ServiceException ex, WebRequest webRequest) {
 		ErrorDetails errorDetails = new ErrorDetails(new Date(), ex.getMessage(), webRequest.getDescription(false));

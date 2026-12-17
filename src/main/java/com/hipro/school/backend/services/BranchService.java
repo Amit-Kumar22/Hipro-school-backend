@@ -15,6 +15,7 @@ import com.hipro.school.backend.entities.Branch;
 import com.hipro.school.backend.entities.Role;
 import com.hipro.school.backend.entities.SchoolClass;
 import com.hipro.school.backend.entities.User;
+import com.hipro.school.backend.enums.SchoolFeature;
 import com.hipro.school.backend.exceptions.ResourceNotFoundException;
 import com.hipro.school.backend.exceptions.ServiceException;
 import com.hipro.school.backend.repositories.BranchRepository;
@@ -38,6 +39,7 @@ public class BranchService {
 	private final SchoolClassRepository classRepository;
 	private final StudentRepository studentRepository;
 	private final SchoolRepository schoolRepository;
+	private final FeatureService featureService;
 
 	@Transactional(readOnly = true)
 	public List<BranchResponse> getAll() {
@@ -61,11 +63,12 @@ public class BranchService {
 
 	/**
 	 * Places where this user's attendance may be marked: the active branches mapped to them
-	 * (for a student, to their class), or the main school when nothing is mapped.
+	 * (for a student, to their class), or the main school when nothing is mapped or the school
+	 * doesn't have the branches feature.
 	 */
 	@Transactional(readOnly = true)
 	public List<Geofence> getAllowedPlaces(User user) {
-		List<Branch> branches = user.getRole() == Role.STUDENT
+		List<Branch> branches = !featureService.isEnabled(SchoolFeature.BRANCHES) ? List.of() : user.getRole() == Role.STUDENT
 				? studentRepository.findByStudentUser_Id(user.getId())
 						.map(s -> branchRepository.findActiveByClass(s.getSchoolClass().getId())).orElse(List.of())
 				: branchRepository.findActiveByTeacher(user.getId());

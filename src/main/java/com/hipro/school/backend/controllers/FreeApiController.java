@@ -1,6 +1,7 @@
 package com.hipro.school.backend.controllers;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
@@ -17,6 +18,8 @@ import com.hipro.school.backend.entities.Announcement;
 import com.hipro.school.backend.entities.Chatbot;
 import com.hipro.school.backend.entities.WebsiteColorTheme;
 import com.hipro.school.backend.entities.YouTubeTestimonial;
+import com.hipro.school.backend.enums.SchoolFeature;
+import com.hipro.school.backend.services.FeatureService;
 import com.hipro.school.backend.services.AboutUsService;
 import com.hipro.school.backend.services.AnnouncementService;
 import com.hipro.school.backend.services.ChatbotService;
@@ -32,6 +35,9 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Tag(name = "Free api Management", description = "APIs to manage dynamic Free api Management for UI")
 public class FreeApiController {
+
+	@Autowired
+	private FeatureService featureService;
 
 	@Autowired
 	private WebsiteColorThemeService colorService;
@@ -60,6 +66,12 @@ public class FreeApiController {
 	public ResponseEntity<List<Announcement>> getActiveAnnouncements() {
 		log.info("API: Fetching active announcements");
 		return ResponseEntity.ok(announcementService.getActiveAnnouncements());
+	}
+
+	@Operation(summary = "Which features this school has", description = "Lets the UI hide what is switched off; the API refuses those calls anyway.")
+	@GetMapping("/features")
+	public ResponseEntity<Map<SchoolFeature, Boolean>> getFeatures() {
+		return ResponseEntity.ok(featureService.getAll());
 	}
 
 	@Operation(summary = "Get active color themes")
