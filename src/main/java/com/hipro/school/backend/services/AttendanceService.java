@@ -32,12 +32,14 @@ import com.hipro.school.backend.entities.User;
 import com.hipro.school.backend.enums.AttendanceSource;
 import com.hipro.school.backend.enums.AttendanceStatus;
 import com.hipro.school.backend.exceptions.ResourceNotFoundException;
+import com.hipro.school.backend.exceptions.ServiceException;
 import com.hipro.school.backend.repositories.AttendanceRepository;
 import com.hipro.school.backend.repositories.SchoolClassRepository;
 import com.hipro.school.backend.repositories.SchoolRepository;
 import com.hipro.school.backend.repositories.StudentRepository;
 import com.hipro.school.backend.repositories.UserRepository;
 import com.hipro.school.backend.util.DateTimeUtils;
+import com.hipro.school.backend.util.Geofence;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -57,6 +59,9 @@ public class AttendanceService {
 
 	@Autowired
 	private HolidayService holidayService;
+
+	@Autowired
+	private BranchService branchService;
 
 	@Autowired
 	private SchoolClassRepository classRepository;
@@ -122,19 +127,22 @@ public class AttendanceService {
 
 		// 6. GPS Attendance
 		if (request.getAttendanceSource() == AttendanceSource.GPS) {
-			AttendanceVerifyResponse locationResponse = validateLocation(request, school);
+			Geofence.Match match = matchLocation(request, user);
 			attendance.setCheckinScanLatitude(request.getLatitude());
 			attendance.setCheckinScanLongitude(request.getLongitude());
-			attendance.setCheckIndistanceFromOffice(locationResponse.getDistance());
-			attendance.setRemarks(locationResponse.getMessage());
-			allowed = locationResponse.getAllowed();
-			message = locationResponse.getMessage();
+			attendance.setCheckIndistanceFromOffice(match.distanceMeters() + " Meters");
+			allowed = match.inside();
+			message = allowed ? "Check-in recorded at " + match.place().name() + ". Have a great day!"
+					: outsideMessage(match);
+			attendance.setRemarks(message);
 			if (Boolean.TRUE.equals(allowed)) {
+				attendance.setCheckInBranch(addBranch(attendance.getCheckInBranch(), match.place().name()));
 				if (AttendanceStatus.LOGOUT.equals(attendance.getStatus())) {
 					attendance.setTotalWorkingMinutes(null);
 					attendance.setCheckoutScanLongitude(null);
 					attendance.setCheckoutScanLatitude(null);
 					attendance.setCheckOutdistanceFromOffice(null);
+					attendance.setCheckOutBranch(null);
 					attendance.setLogoutTime(null);
 				} else {
 					attendance.setLoginTime(currentDateTime);
@@ -194,6 +202,9 @@ public class AttendanceService {
 		User user = getUser(email);
 		Attendance attendance = attendanceRepository.findByUserIdAndAttendanceDate(user.getId(), today)
 				.orElseThrow(() -> new ResourceNotFoundException("Attendance not found."));
+		if (attendance.getLoginTime() == null) {
+			throw new ServiceException("You have not checked in today.");
+		}
 
 		School school = schoolRepository.findAll().stream().findFirst()
 				.orElseThrow(() -> new RuntimeException("School not found"));
@@ -204,18 +215,19 @@ public class AttendanceService {
 
 		switch (request.getAttendanceSource()) {
 		case GPS -> {
-			AttendanceVerifyResponse locationRes = validateLocation(request, school);
-			distance = locationRes.getDistance();
-			isAllowed = locationRes.getAllowed();
+			Geofence.Match match = matchLocation(request, user);
+			distance = match.distanceMeters() + " Meters";
+			isAllowed = match.inside();
 
 			if (isAllowed) {
 				message = "You have successfully checked out for today.";
 				attendance.setCheckoutScanLatitude(request.getLatitude());
 				attendance.setCheckoutScanLongitude(request.getLongitude());
 				attendance.setCheckOutdistanceFromOffice(distance);
+				attendance.setCheckOutBranch(match.place().name());
 				attendance.setRemarks(message);
 			} else {
-				return buildFailureResponse(res, distance, "You are outside the office check-out range.");
+				return buildFailureResponse(res, distance, outsideMessage(match));
 			}
 		}
 		case QR_CODE -> {
@@ -247,58 +259,6 @@ public class AttendanceService {
 		res.setAllowed(false);
 		res.setDistance(distance);
 		res.setMessage(message);
-		return res;
-	}
-
-	public AttendanceVerifyResponse checkOutOld(MarkAttendanceRequest request, String email) {
-		LocalDateTime currentDateTime = DateTimeUtils.todayDateTime();
-		DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a");
-		String formattedTime = currentDateTime.format(formatter);
-
-		// Response
-		AttendanceVerifyResponse res = new AttendanceVerifyResponse();
-		res.setCheckInOutTime(formattedTime);
-		User user = getUser(email);
-		LocalDate today = DateTimeUtils.todayDate();
-		Attendance attendance = attendanceRepository.findByUserIdAndAttendanceDate(user.getId(), today)
-				.orElseThrow(() -> new ResourceNotFoundException("Attendance not found."));
-
-		School school = schoolRepository.findAll().stream().findFirst()
-				.orElseThrow(() -> new RuntimeException("School not found"));
-
-		if (request.getAttendanceSource() == AttendanceSource.GPS) {
-			attendance.setCheckoutScanLatitude(request.getLatitude());
-			attendance.setCheckoutScanLongitude(request.getLongitude());
-
-			AttendanceVerifyResponse locationRes = validateLocation(request, school);
-			res.setDistance(locationRes.getDistance());
-			res.setAllowed(locationRes.getAllowed());
-			if (!locationRes.getAllowed()) {
-				res.setMessage("You are outside the office check-out range.");
-				return res;
-			}
-			attendance.setCheckOutdistanceFromOffice(res.getDistance());
-
-		} else if (request.getAttendanceSource() == AttendanceSource.QR_CODE) {
-			if (!school.getQrCodeValue().equals(request.getQrCodeValue())) {
-				res.setAllowed(false);
-				res.setMessage("Invalid QR code.");
-				return res;
-			}
-			attendance.setCheckoutScanLatitude(null);
-			attendance.setCheckoutScanLongitude(null);
-		} else {
-			res.setAllowed(false);
-			res.setMessage("Invalid attendance source.");
-			return res;
-		}
-		long totalMinutes = Duration.between(attendance.getLoginTime(), currentDateTime).toMinutes();
-		attendance.setTotalWorkingMinutes(totalMinutes);
-		attendance.setLogoutTime(currentDateTime);
-		attendance.setStatus(AttendanceStatus.LOGOUT);
-
-		res.setAllowed(true);
-		res.setMessage("You have successfully checked out for today.");
 		return res;
 	}
 
@@ -348,30 +308,28 @@ public class AttendanceService {
 		return day == DayOfWeek.SUNDAY;
 	}
 
-	private AttendanceVerifyResponse validateLocation(MarkAttendanceRequest request, School school) {
-		AttendanceVerifyResponse response = new AttendanceVerifyResponse();
-		double companyLat = school.getLatitude();
-		double companyLon = school.getLongitude();
-
-		double userLat = request.getLatitude();
-		double userLon = request.getLongitude();
-
-		double allowedRadius = school.getAllowedRadiusMeters();
-		if (allowedRadius == 0) {
-			allowedRadius = 30;
+	/** Matches the GPS position against the places this user may mark attendance at. */
+	private Geofence.Match matchLocation(MarkAttendanceRequest request, User user) {
+		if (request.getLatitude() == null || request.getLongitude() == null) {
+			throw new ServiceException("Your location was not received. Please allow location access and try again.");
 		}
-		double distance = calculateDistance(userLat, userLon, companyLat, companyLon);
-		distance = Math.round(distance * 100.0) / 100.0;
-		if (distance > allowedRadius) {
-			response.setAllowed(false);
-			response.setMessage("You are outside the allowed location radius");
-			response.setDistance(distance + " Meters");
-			return response;
+		List<Geofence> places = branchService.getAllowedPlaces(user);
+		if (places.isEmpty()) {
+			throw new ServiceException("The attendance location is not set yet. Please ask the school admin to set it.");
 		}
-		response.setAllowed(true);
-		response.setMessage("Check-in recorded successfully. Have a great day!");
-		response.setDistance(distance + " Meters");
-		return response;
+		return Geofence.match(places, request.getLatitude(), request.getLongitude());
+	}
+
+	private static String outsideMessage(Geofence.Match match) {
+		return "You are " + Math.round(match.distanceMeters()) + " m away from " + match.place().name() + " (allowed: "
+				+ Math.round(match.place().radiusMeters()) + " m).";
+	}
+
+	private static String addBranch(String current, String branch) {
+		if (current == null || current.isBlank()) {
+			return branch;
+		}
+		return List.of(current.split(", ")).contains(branch) ? current : current + ", " + branch;
 	}
 
 	public PageResponse<Attendance> getAllAttendenceForStaff(Pageable pageable, String email, LocalDate startDate,
@@ -433,16 +391,6 @@ public class AttendanceService {
 		Attendance savedAttendance = attendanceRepository.save(attendance);
 		log.info("New attendance record created for user {} on {}", user.getEmail(), today);
 		return savedAttendance;
-	}
-
-	private double calculateDistance(double userLat, double userlong, double CompLat, double CompLon) {
-		final int R = 6371000; // Earth radius in meters
-		double latDistance = Math.toRadians(CompLat - userLat);
-		double lonDistance = Math.toRadians(CompLon - userlong);
-		double a = Math.sin(latDistance / 2) * Math.sin(latDistance / 2) + Math.cos(Math.toRadians(userLat))
-				* Math.cos(Math.toRadians(CompLat)) * Math.sin(lonDistance / 2) * Math.sin(lonDistance / 2);
-		double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-		return R * c;
 	}
 
 	public Attendance getById(Long id) {

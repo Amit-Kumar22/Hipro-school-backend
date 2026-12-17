@@ -65,6 +65,13 @@ public class Attendance extends BaseEntity {
 
 	private String checkOutdistanceFromOffice;
 
+	// Name of the branch (or main school) matched by GPS, kept as text so history survives branch edits.
+	// Someone who checks in at more than one branch in a day gets them comma-separated.
+	@Column(length = 500)
+	private String checkInBranch;
+
+	private String checkOutBranch;
+
 //	@OneToMany(mappedBy = "attendance", cascade = CascadeType.ALL, orphanRemoval = true)
 //	private List<BreakTime> breaks = new ArrayList<>();
 

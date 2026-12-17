@@ -44,7 +44,8 @@ public class SecurityConfiguration {
 
 	/** Every method — only school admins use these screens. */
 	private static final String[] SCHOOL_ADMIN_ONLY = { "/v1/admin/**", "/v1/staff-permissions/**",
-			"/v1/access-attribute/**", "/v1/staff-salary-templates/**", "/v1/school-leads/**" };
+			"/v1/access-attribute/**", "/v1/staff-salary-templates/**", "/v1/school-leads/**",
+			"/v1/branches/**" };
 
 	/** Changes need a school admin; reads stay open to signed-in users (the site, panels and dashboards read them). */
 	private static final String[] SCHOOL_ADMIN_WRITES = { "/v1/website-*/**", "/v1/about-us/**", "/v1/colour-theme/**",
@@ -53,9 +54,10 @@ public class SecurityConfiguration {
 			"/v1/periods/**", "/v1/weekly-timetables/**", "/v1/holiday/**", "/v1/student-class-sections/**",
 			"/v1/student-subject-section-mapping/**", "/v1/student/**" };
 
-	/** Teachers create exams, questions, results and notices too. */
+	/** Teachers create exams, questions, results and notices too, and check their students in. */
 	private static final String[] TEACHING_WRITES = { "/v1/exams/**", "/v1/exam-results/**", "/v1/questions/**",
-			"/v1/exam-questions/**", "/v1/notice-boards/**", "/v1/announcements/**" };
+			"/v1/exam-questions/**", "/v1/notice-boards/**", "/v1/announcements/**",
+			"/v1/api/attendance/student-check-in" };
 
 	private static final String[] WHITE_LIST_URL = { "/v1/auth/**", "/v2/api-docs","/v1/free/**", "/v3/api-docs","/api/upload/**","/health",
 			"/v1/website-content/**", "/v3/api-docs/**", "/swagger-resources", "/swagger-resources/**", "/configuration/ui",
