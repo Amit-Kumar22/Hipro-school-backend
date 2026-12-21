@@ -58,7 +58,7 @@ public class StaffService {
 	@Transactional
 	public List<StaffAccessControlResponse> getUserStaffPermission(String email) {
 		log.info(">> getUserStaffPermission(email={})", email);
-		return staffAccessControlRepository.findAllByStaffEmail(email).stream().map(this::mapToResponse)
+		return staffAccessControlRepository.findFirstByStaffEmailOrderByIdDesc(email).stream().map(this::mapToResponse)
 				.collect(Collectors.toList());
 	}
 
@@ -76,7 +76,7 @@ public class StaffService {
 		User user = userRepository.findById(dto.getUserId())
 				.orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + dto.getUserId()));
 
-		StaffAccessControl accessControl = staffAccessControlRepository.findByStaff(user).orElseGet(() -> {
+		StaffAccessControl accessControl = staffAccessControlRepository.findFirstByStaffEmailOrderByIdDesc(user.getEmail()).orElseGet(() -> {
 			StaffAccessControl created = new StaffAccessControl();
 			created.setStaff(user);
 			return created;
@@ -114,7 +114,7 @@ public class StaffService {
 		User user = userRepository.findByEmail(email)
 				.orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + email));
 
-		AccessPermission permission = staffAccessControlRepository.findByStaff(user).map(StaffAccessControl::getPermissions)
+		AccessPermission permission = staffAccessControlRepository.findFirstByStaffEmailOrderByIdDesc(user.getEmail()).map(StaffAccessControl::getPermissions)
 				.orElse(List.of()).stream()
 				.filter(p -> p.getAttribute() != null && p.getAttribute().getAttributeName() == attributeName)
 				.findFirst().orElse(null);

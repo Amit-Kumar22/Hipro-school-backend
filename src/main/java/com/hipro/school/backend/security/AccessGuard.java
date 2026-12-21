@@ -89,7 +89,7 @@ public class AccessGuard {
 		}
 		// Runs before the web request's own session opens, so it needs a transaction for the lazy list.
 		return Boolean.TRUE.equals(transactionTemplate.execute(status -> staffAccessControlRepository
-				.findAllByStaffEmail(auth.getName()).stream().flatMap(control -> control.getPermissions().stream())
+				.findFirstByStaffEmailOrderByIdDesc(auth.getName()).stream().flatMap(control -> control.getPermissions().stream())
 				.anyMatch(permission -> covers(permission, action, modules))));
 	}
 

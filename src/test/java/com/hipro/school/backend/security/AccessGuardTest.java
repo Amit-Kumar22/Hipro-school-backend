@@ -107,7 +107,7 @@ class AccessGuardTest {
 		permission.setCanRead(true);
 		StaffAccessControl control = new StaffAccessControl();
 		control.setPermissions(List.of(permission));
-		when(permissions.findAllByStaffEmail(email)).thenReturn(List.of(control));
+		when(permissions.findFirstByStaffEmailOrderByIdDesc(email)).thenReturn(Optional.of(control));
 	}
 
 	private static void signIn(String email, Role role) {
