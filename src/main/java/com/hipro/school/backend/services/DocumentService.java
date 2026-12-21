@@ -1,5 +1,6 @@
 package com.hipro.school.backend.services;
 
+import com.hipro.school.backend.security.AccessGuard;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -17,7 +18,6 @@ import com.hipro.school.backend.dtos.DocumentRequest;
 import com.hipro.school.backend.dtos.DocumentResponse;
 import com.hipro.school.backend.dtos.PageResponse;
 import com.hipro.school.backend.entities.Document;
-import com.hipro.school.backend.entities.Role;
 import com.hipro.school.backend.entities.User;
 import com.hipro.school.backend.enums.DocumentType;
 import com.hipro.school.backend.exceptions.ResourceNotFoundException;
@@ -39,6 +39,7 @@ public class DocumentService {
 
 	private final DocumentRepository documentRepository;
 	private final UserRepository userRepository;
+	private final AccessGuard accessGuard;
 	//private final FileUploaderService fileUploaderService;
 
 	public DocumentResponse create(DocumentRequest request, String email) {
@@ -69,7 +70,7 @@ public class DocumentService {
 		log.info("Fetching documents - email: {}, userId: {}, documentType: {}, verified: {}, search: {}", email,
 				userId, documentType, verified, search);
 		User user = findUser(email);
-		if (!Role.ADMIN.equals(user.getRole()) && !Role.SUPERADMIN.equals(user.getRole())) {
+		if (!accessGuard.isSchoolAdmin()) {
 			userId = user.getId();
 		}
 		Specification<Document> specification = byFilters(userId, documentType, verified, search);
@@ -91,13 +92,13 @@ public class DocumentService {
 	@Transactional(readOnly = true)
 	public DocumentResponse getById(Long id) {
 		log.info("Fetching document by id: {}", id);
-		return DocumentResponse.from(findDocument(id));
+		return DocumentResponse.from(findOwnDocument(id));
 	}
 
 	// Update document metadata
 	public DocumentResponse update(Long id, DocumentRequest request) {
 		log.info("Updating document id: {}", id);
-		Document document = findDocument(id);
+		Document document = findOwnDocument(id);
 		document.setDocumentType(request.getDocumentType());
 		document.setDocumentName(request.getDocumentName());
 		document.setDocumentNumber(request.getDocumentNumber());
@@ -110,6 +111,7 @@ public class DocumentService {
 	// Verify a document
 	public DocumentResponse verify(Long id, String remarks, String verifierEmail) {
 		log.info("Verifying document id: {}", id);
+		accessGuard.requireSchoolAdmin();
 		Document document = findDocument(id);
 		User verifier = findUser(verifierEmail);
 		document.setVerified(true);
@@ -126,7 +128,7 @@ public class DocumentService {
 	// Delete document and its uploaded file
 	public void delete(Long id) {
 		log.info("Deleting document id: {}", id);
-		Document document = findDocument(id);
+		Document document = findOwnDocument(id);
 		//fileUploaderService.deleteFile(document.getFileUrl());
 		documentRepository.delete(document);
 		log.info("Document deleted successfully with id: {}", id);
@@ -154,6 +156,13 @@ public class DocumentService {
 			}
 			return cb.and(predicates.toArray(new Predicate[0]));
 		};
+	}
+
+	/** The signed-in user's own document; school admins may open anyone's. */
+	private Document findOwnDocument(Long id) {
+		Document document = findDocument(id);
+		accessGuard.requireOwnerOrAdmin(document.getUser());
+		return document;
 	}
 
 	private Document findDocument(Long id) {

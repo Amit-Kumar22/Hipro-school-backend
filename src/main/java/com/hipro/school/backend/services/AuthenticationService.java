@@ -28,7 +28,6 @@ import com.hipro.school.backend.dtos.AuthenticationResponse;
 import com.hipro.school.backend.dtos.ForgotPasswordRequest;
 import com.hipro.school.backend.dtos.LoggedInUserDetails;
 import com.hipro.school.backend.dtos.MailRequest;
-import com.hipro.school.backend.dtos.PasswordRequest;
 import com.hipro.school.backend.dtos.RegisterRequest;
 import com.hipro.school.backend.dtos.ResetPasswordRequest;
 import com.hipro.school.backend.dtos.StaffUserRequest;
@@ -57,6 +56,7 @@ import com.hipro.school.backend.repositories.SubjectRepository;
 import com.hipro.school.backend.repositories.TeacherRepository;
 import com.hipro.school.backend.repositories.TokenRepository;
 import com.hipro.school.backend.repositories.UserRepository;
+import com.hipro.school.backend.security.IssuedPasswordCipher;
 import com.hipro.school.backend.security.JwtService;
 import com.hipro.school.backend.util.RandomUtils;
 import com.hipro.school.backend.util.Utils;
@@ -106,6 +106,9 @@ public class AuthenticationService {
 	@Autowired
 	private SubjectRepository subjectRepository;
 
+	@Autowired
+	private IssuedPasswordCipher issuedPasswordCipher;
+
 	@Value("${origin.url}")
 	private String originUrl;
 
@@ -148,7 +151,7 @@ public class AuthenticationService {
 		validateDuplicateUser(studentEmail, request.getParentPhone());
 
 		// 4. Generate passwords
-		String studentPassword = Utils.generateRandomString(8);
+		String studentPassword = generateTemporaryPassword();
 
 		// 5. Create STUDENT user
 		User studentUser = createUserWithPass(request.getName(), studentEmail, request.getParentPhone(), Role.STUDENT,
@@ -156,7 +159,7 @@ public class AuthenticationService {
 		studentUser.setStatus(UserStatus.ACTIVE);
 		studentUser = repository.save(studentUser);
 		User parentUser = null;
-		String parentRawPassword = Utils.generateRandomString(8);
+		String parentRawPassword = generateTemporaryPassword();
 		if (request.getFatherName() != null && request.getParentEmail() != null
 				&& !request.getParentEmail().isBlank()) {
 			parentUser = createUserWithPass(request.getFatherName(), request.getParentEmail(), request.getParentPhone(),
@@ -223,8 +226,8 @@ public class AuthenticationService {
 		validateDuplicateUser(studentEmail, request.getFatherPhone());
 
 		// 4. Generate passwords
-		String studentPassword = Utils.generateRandomString(8);
-		String parentRawPassword = Utils.generateRandomString(8);
+		String studentPassword = generateTemporaryPassword();
+		String parentRawPassword = generateTemporaryPassword();
 
 		// 5. Generate admission number early so the fallback parent email stays unique
 		String addNumber = generateAdmissionNumber();
@@ -380,6 +383,23 @@ public class AuthenticationService {
 	 */
 	@Transactional
 	public String resetPasswordByAdmin(Long userId, String requesterEmail) {
+		User target = findManagedUser(userId, requesterEmail);
+		String password = generateTemporaryPassword();
+		target.setPassword(passwordEncoder.encode(password));
+		target.setIssuedPassword(issuedPasswordCipher.encrypt(password));
+		repository.save(target);
+		log.info("Password reset for user {} by {}", userId, requesterEmail);
+		return password;
+	}
+
+	/** The password the school handed out; empty when the user has since chosen their own, or it predates this. */
+	public Optional<String> getIssuedPassword(Long userId, String requesterEmail) {
+		User target = findManagedUser(userId, requesterEmail);
+		log.info("Password of user {} viewed by {}", userId, requesterEmail);
+		return issuedPasswordCipher.decrypt(target.getIssuedPassword());
+	}
+
+	private User findManagedUser(Long userId, String requesterEmail) {
 		User requester = repository.findByEmail(requesterEmail)
 				.orElseThrow(() -> new ResourceNotFoundException("User not found."));
 		User target = repository.findById(userId)
@@ -390,11 +410,7 @@ public class AuthenticationService {
 		if ((target.getRole() == Role.ADMIN || target.getRole() == Role.PRINCIPAL) && requester.getRole() != Role.SUPERADMIN) {
 			throw new ServiceException("Only a Super Admin can reset an Admin or Principal password.");
 		}
-		String password = generateTemporaryPassword();
-		target.setPassword(passwordEncoder.encode(password));
-		repository.save(target);
-		log.info("Password reset for user {} by {}", userId, requesterEmail);
-		return password;
+		return target;
 	}
 
 	private static final String TEMP_PASSWORD_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
@@ -427,6 +443,7 @@ public class AuthenticationService {
 		user.setEmail(email);
 		user.setPhone(phone);
 		user.setPassword(passwordEncoder.encode(password));
+		user.setIssuedPassword(issuedPasswordCipher.encrypt(password));
 		user.setRole(role);
 		return user;
 	}
@@ -437,6 +454,7 @@ public class AuthenticationService {
 		user.setEmail(email);
 		user.setPhone(phone);
 		user.setPassword(passwordEncoder.encode(password));
+		user.setIssuedPassword(issuedPasswordCipher.encrypt(password));
 		user.setRole(role);
 		return user;
 	}
@@ -482,25 +500,15 @@ public class AuthenticationService {
 	}
 
 	@Transactional
-	public Map<String, Object> setPassword(PasswordRequest passwordRequest) {
-		log.info("Setting new password for code: {}", passwordRequest.getCode());
-		User ui = repository.findByEmail(passwordRequest.getCode())
-				.orElseThrow(() -> new RuntimeException("Getting Error"));
-		String password = passwordEncoder.encode(String.valueOf(passwordRequest.getConfirmPassword()));
-		ui.setPassword(password);
-		return Map.of("statusCode", HttpStatus.CREATED.value() + " ", "isSuccess", Boolean.TRUE, "message",
-				"Please login");
-	}
-
-	@Transactional
 	public void updatePassword(String email, ResetPasswordRequest passwordRequest) {
-		log.info("Updating password for code: {}", passwordRequest);
+		log.info("Updating password of {}", email);
 		User ui = repository.findByEmail(email).orElseThrow(() -> new ResourceNotFoundException("Getting error"));
 		if (!passwordEncoder.matches(passwordRequest.getOldPassword(), ui.getPassword())) {
 			throw new ServiceException("Current password is incorrect");
 		}
 		String password = passwordEncoder.encode(String.valueOf(passwordRequest.getNewPassword()));
 		ui.setPassword(password);
+		ui.setIssuedPassword(null);
 		repository.save(ui);
 	}
 

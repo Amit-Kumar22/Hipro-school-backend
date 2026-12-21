@@ -35,7 +35,7 @@ public class AuthDetailsProvider {
 		return userRepository.findByEmail(getLoggedEmail());
 	}
 
-	private static Authentication currentAuthentication() {
+	static Authentication currentAuthentication() {
 		Authentication auth = SecurityContextHolder.getContext().getAuthentication();
 		if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
 			return null;

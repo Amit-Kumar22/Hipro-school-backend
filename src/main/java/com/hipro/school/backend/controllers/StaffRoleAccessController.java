@@ -57,7 +57,7 @@ public class StaffRoleAccessController {
 	@PostMapping("/add")
 	public ResponseEntity<Void> addStaffPermissions(@Valid @RequestBody StaffPermissionRequest req) {
 		log.info(">> addStaffPermissions({})", req);
-		staffService.addStaffPermissions(req);
+		staffService.saveStaffPermissions(req);
 		return new ResponseEntity<>(HttpStatus.CREATED);
 	}
 
@@ -68,7 +68,7 @@ public class StaffRoleAccessController {
 	@PutMapping("/update")
 	public ResponseEntity<Void> updateStaffPermissions(@Valid @RequestBody StaffPermissionRequest req) {
 		log.info(">> updateStaffPermissions({})", req);
-		staffService.updateStaffPermissions(req);
+		staffService.saveStaffPermissions(req);
 		return new ResponseEntity<>(HttpStatus.NO_CONTENT);
 	}
 

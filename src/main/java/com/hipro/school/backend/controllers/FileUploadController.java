@@ -44,7 +44,8 @@ public class FileUploadController {
 	private final FileUploaderService fileUploaderService;
 
 	@Operation(summary = "Upload an image, video or PDF", description = "Uploads one image (jpg, jpeg, png, webp, gif), video (mp4, webm, mov) or PDF and returns its public URL. Admin roles only.")
-	@PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN', 'PRINCIPAL')")
+	// Staff who may admit students upload the student's photo here.
+	@PreAuthorize("@accessGuard.isAllowed('ADD', 'STUDENT')")
 	@PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public ResponseEntity<ApiResponse<Map<String, String>>> upload(@RequestParam("file") MultipartFile file,
 			@RequestParam(value = "folder", defaultValue = "general") String folder) throws IOException {

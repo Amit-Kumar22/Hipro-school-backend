@@ -1,5 +1,6 @@
 package com.hipro.school.backend.services;
 
+import com.hipro.school.backend.security.AccessGuard;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -42,6 +43,9 @@ public class HomeworkService {
 	@Autowired
 	private WeeklyTimetableRepository weeklyTimetableRepository;
 
+	@Autowired
+	private AccessGuard accessGuard;
+
 	public PageResponse<HomeworkResponse> getAll(Pageable pageable) {
 		log.info("Fetching homework list");
 		Page<Homework> pages = homeworkRepository.findAll(pageable);
@@ -80,6 +84,7 @@ public class HomeworkService {
 		WeeklyTimetable timetable = weeklyTimetableRepository.findById(req.getWeeklyTimetableId())
 				.orElseThrow(() -> new ResourceNotFoundException(
 						"Weekly timetable not found with id: " + req.getWeeklyTimetableId()));
+		requireOwnPeriod(timetable);
 
 		Homework homework = new Homework();
 		homework.setWeeklyTimetable(timetable);
@@ -106,6 +111,7 @@ public class HomeworkService {
 		log.info("Deleting homework id: {}", id);
 		Homework homework = homeworkRepository.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("Homework not found with id: " + id));
+		requireOwnPeriod(homework.getWeeklyTimetable());
 		homeworkRepository.delete(homework);
 	}
 
@@ -114,6 +120,7 @@ public class HomeworkService {
 		log.info("Adding daily homework note for homework id: {}", homeworkId);
 		Homework homework = homeworkRepository.findById(homeworkId)
 				.orElseThrow(() -> new ResourceNotFoundException("Homework not found with id: " + homeworkId));
+		requireOwnPeriod(homework.getWeeklyTimetable());
 
 		HomeworkNote note = new HomeworkNote();
 		note.setQuestions(request.getQuestions());
@@ -121,6 +128,12 @@ public class HomeworkService {
 		note.setHomework(homework);
 		note.setStatus(HomeworkStatus.ACTIVE);
 		homework.getNotes().add(note);
+	}
+
+	/** Teachers change homework only for the periods they teach. */
+	private void requireOwnPeriod(WeeklyTimetable timetable) {
+		accessGuard.requireOwnerOrAdmin(timetable == null || timetable.getTeacher() == null ? null
+				: timetable.getTeacher().getTeacherUser());
 	}
 
 	private PageResponse<HomeworkResponse> toPageResponse(Page<Homework> page) {

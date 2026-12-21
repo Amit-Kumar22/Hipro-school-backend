@@ -1,5 +1,8 @@
 package com.hipro.school.backend.config;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import com.hipro.school.backend.repositories.ConversationMemberRepository;
 import java.util.Map;
 
 import org.springframework.messaging.Message;
@@ -24,6 +27,10 @@ public class WebSocketJwtAuthInterceptor implements ChannelInterceptor {
 
 	private final JwtService jwtService;
 	private final UserDetailsService userDetailsService;
+	private final ConversationMemberRepository memberRepository;
+
+	/** The only topics there are; anything else (such as a wildcard) could listen in on other people's chats. */
+	private static final Pattern CONVERSATION_TOPIC = Pattern.compile("/topic/conversation/(\\d{1,18})(/typing|/read)?");
 
 	public static final String ATTR_USER_EMAIL = "userEmail";
 
@@ -50,6 +57,19 @@ public class WebSocketJwtAuthInterceptor implements ChannelInterceptor {
 				}
 			}
 		}
+		if (accessor != null && StompCommand.SUBSCRIBE.equals(accessor.getCommand()) && !isMember(accessor)) {
+			log.warn("Refused subscription to {}", accessor.getDestination());
+			return null;
+		}
 		return message;
+	}
+
+	private boolean isMember(StompHeaderAccessor accessor) {
+		String destination = accessor.getDestination();
+		Matcher topic = CONVERSATION_TOPIC.matcher(destination == null ? "" : destination);
+		Object email = accessor.getSessionAttributes() == null ? null
+				: accessor.getSessionAttributes().get(ATTR_USER_EMAIL);
+		return email != null && topic.matches()
+				&& memberRepository.existsByConversationIdAndUserEmail(Long.valueOf(topic.group(1)), email.toString());
 	}
 }

@@ -1,5 +1,8 @@
 package com.hipro.school.backend.services;
 
+import com.hipro.school.backend.enums.AccessAttributeName;
+import com.hipro.school.backend.security.AccessGuard.Action;
+import com.hipro.school.backend.security.AccessGuard;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -60,6 +63,9 @@ public class ProfileService {
 	@Autowired
 	private TeacherRepository teacherRepository;
 
+	@Autowired
+	private AccessGuard accessGuard;
+
 	public PageResponse<CustomerResponse> getAllSchoolStaff(String email, Role role, String search, Pageable pageable) {
 		log.info("Fetching all school staff for school code: {}", search);
 		Specification<User> specification = staffFilter(role, search);
@@ -80,7 +86,26 @@ public class ProfileService {
 		log.info("Fetching all students for school code: {}", classId, search, feeStatus, status);
 		Specification<Student> specification = filter(classId, search, feeStatus, status);
 		Page<Student> userResponsePage = studentRepository.findAll(specification, pageable);
+		if (!accessGuard.isAllowed(Action.READ, AccessAttributeName.STUDENT)) {
+			userResponsePage = userResponsePage.map(ProfileService::nameOnly);
+		}
 		return PageResponse.from(userResponsePage);
+	}
+
+	/** What the fee and exam screens need to pick a student: no address, parents, Aadhaar or contacts. */
+	private static Student nameOnly(Student student) {
+		User user = new User();
+		user.setId(student.getStudentUser().getId());
+		user.setFullName(student.getStudentUser().getFullName());
+		Student result = new Student();
+		result.setId(student.getId());
+		result.setStudentUser(user);
+		result.setAdmissionNumber(student.getAdmissionNumber());
+		result.setStudentCode(student.getStudentCode());
+		result.setRollNumber(student.getRollNumber());
+		result.setSchoolClass(student.getSchoolClass());
+		result.setActive(student.isActive());
+		return result;
 	}
 
 	public PageResponse<User> getAllSchoolTeacher(String email, Pageable pageable) {

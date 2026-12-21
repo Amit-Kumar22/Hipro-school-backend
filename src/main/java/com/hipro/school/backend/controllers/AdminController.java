@@ -97,6 +97,13 @@ public class AdminController {
 				Map.of("temporaryPassword", temporaryPassword)));
 	}
 
+	@Operation(summary = "See the password the school gave a user", description = "Same access rules as resetting it. The password is null when the user has since chosen their own; reset it to issue a new one.")
+	@GetMapping("/users/{userId}/password")
+	public ResponseEntity<ApiResponse<String>> getIssuedPassword(@PathVariable Long userId) {
+		return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "Password fetched.", authenticationService
+				.getIssuedPassword(userId, AuthDetailsProvider.getLoggedEmail()).orElse(null)));
+	}
+
 	@Operation(summary = "Create a new driver", description = "Creates a driver login (DRIVER role) in the user table and the linked driver profile in the transport_staff table in a single call. Share the returned temporary password with the driver.")
 	@PostMapping("/add-driver")
 	public ResponseEntity<DriverResponse> createDriver(@Valid @RequestBody DriverRequest request) {

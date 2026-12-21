@@ -6,7 +6,6 @@ import com.hipro.school.backend.enums.ResultStatus;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
@@ -45,8 +44,8 @@ public class ExamResultRequest {
 	@Size(max = 500, message = "Remarks cannot exceed 500 characters")
 	private String remarks;
 
+	/** Optional: the grade is worked out from the marks. */
 	@Size(max = 10, message = "Grade cannot exceed 10 characters")
-	@NotBlank(message = "Grade is required")
 	private String grade;
 
 	private ResultStatus status;

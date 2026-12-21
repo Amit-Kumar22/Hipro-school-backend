@@ -1,5 +1,6 @@
 package com.hipro.school.backend.services;
 
+import com.hipro.school.backend.security.AccessGuard;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -49,9 +50,17 @@ public class StudentLeaveService {
 	@Autowired
 	private UserRepository userRepository;
 
+	@Autowired
+	private AccessGuard accessGuard;
+
 	public PageResponse<StudentLeave> getAll(String schoolCode, Long studentId, LeaveStatus status, Pageable pageable) {
 		log.info("Fetching student leaves for school code: {}, studentId: {}, status: {}", schoolCode, studentId,
 				status);
+		if (studentId == null) {
+			accessGuard.requireSchoolAdmin();
+		} else {
+			accessGuard.requireCanView(getStudent(studentId));
+		}
 		School school = getSchoolByCode(schoolCode);
 		Page<StudentLeave> page = studentLeaveRepository.findAll(byFilters(school, studentId, status), pageable);
 		return PageResponse.from(page);
@@ -59,15 +68,17 @@ public class StudentLeaveService {
 
 	public StudentLeave getById(Long id) {
 		log.info("Fetching student leave by id: {}", id);
-		return studentLeaveRepository.findById(id)
+		StudentLeave leave = studentLeaveRepository.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("Student leave not found. :: " + id));
+		accessGuard.requireCanView(leave.getStudent());
+		return leave;
 	}
 
 	public void create(StudentLeaveRequest request) {
 		log.info("Creating student leave for studentId: {}", request.getStudentId());
 		School school = getSchoolByCode(request.getSchoolCode());
-		Student student = studentRepository.findById(request.getStudentId())
-				.orElseThrow(() -> new ResourceNotFoundException("Student not found. :: " + request.getStudentId()));
+		Student student = getStudent(request.getStudentId());
+		accessGuard.requireCanView(student);
 		validateDateRange(request.getFromDate(), request.getToDate());
 		validateOverlappingLeave(student.getId(), request.getFromDate(), request.getToDate(), null);
 
@@ -107,6 +118,7 @@ public class StudentLeaveService {
 			throw new ServiceException("Leave can only be approved or rejected. :: " + request.getStatus());
 		}
 		StudentLeave leave = getById(id);
+		accessGuard.requireClassTeacherOf(leave.getStudent());
 		if (leave.getStatus() != LeaveStatus.PENDING) {
 			throw new ServiceException("Only pending leaves can be reviewed. :: " + id);
 		}
@@ -131,6 +143,7 @@ public class StudentLeaveService {
 
 	public void delete(Long id) {
 		log.info("Deleting student leave id: {}", id);
+		accessGuard.requireSchoolAdmin();
 		StudentLeave leave = getById(id);
 		studentLeaveRepository.delete(leave);
 	}
@@ -153,6 +166,11 @@ public class StudentLeaveService {
 		if (hasOverlap) {
 			throw new ServiceException("An active leave already exists for this date range. :: " + studentId);
 		}
+	}
+
+	private Student getStudent(Long studentId) {
+		return studentRepository.findById(studentId)
+				.orElseThrow(() -> new ResourceNotFoundException("Student not found. :: " + studentId));
 	}
 
 	private School getSchoolByCode(String schoolCode) {

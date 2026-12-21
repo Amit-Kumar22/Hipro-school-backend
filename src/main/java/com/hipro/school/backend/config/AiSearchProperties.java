@@ -25,7 +25,7 @@ public class AiSearchProperties {
 
 	private Set<String> approvedTables = new LinkedHashSet<>();
 
-	private Set<String> deniedColumns = new LinkedHashSet<>(Set.of("password", "otp", "raw_password", "bank_response",
+	private Set<String> deniedColumns = new LinkedHashSet<>(Set.of("password", "otp", "raw_password", "issued_password", "bank_response",
 			"refund_details", "razorpay_order_id", "transaction_id"));
 
 	public boolean isTableApproved(String tableName) {

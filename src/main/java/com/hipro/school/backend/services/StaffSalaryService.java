@@ -1,5 +1,6 @@
 package com.hipro.school.backend.services;
 
+import com.hipro.school.backend.security.AccessGuard;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,6 +41,7 @@ public class StaffSalaryService {
 	private final StaffSalaryTemplateRepository templateRepository;
 	private final SalaryPdfService salaryPdfService;
 	private final SchoolRepository schoolRepository;
+	private final AccessGuard accessGuard;
 
 	public void create(StaffSalaryRequest request) {
 		log.info("Creating staff salary for user id: {} and month: {}", request.getUserId(), request.getSalaryMonth());
@@ -111,6 +113,7 @@ public class StaffSalaryService {
 	public byte[] generateSalaryPdf(Long id) {
 		log.info("Generating salary PDF for salary id: {}", id);
 		StaffSalary salary = findStaffSalary(id);
+		accessGuard.requireOwnerOrAdmin(salary.getUser());
 		School school = schoolRepository.findAll().stream().findFirst()
 				.orElseThrow(() -> new ResourceNotFoundException("School not found. Please configure school details first."));
 		return salaryPdfService.generateSalaryPdf(salary, school);

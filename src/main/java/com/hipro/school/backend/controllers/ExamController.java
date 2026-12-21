@@ -83,9 +83,9 @@ public class ExamController {
 
 	@Operation(summary = "Remove subjects from an exam", description = "Deletes subject mappings from an exam by examSubjectId.")
 	@DeleteMapping("/{examId}/subjects")
-	public ResponseEntity<String> deleteSubjects(@PathVariable Long examSubjectId) {
-		log.info(">> delete exam subjects: examSubjectId={}", examSubjectId);
-		examService.deleteSubject(examSubjectId);
+	public ResponseEntity<String> deleteSubjects(@PathVariable Long examId) {
+		log.info(">> delete exam subjects: examId={}", examId);
+		examService.clearSubjects(examId);
 		return ResponseEntity.ok("Subjects removed from exam successfully.");
 	}
 

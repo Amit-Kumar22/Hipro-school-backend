@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.RestController;
 import com.hipro.school.backend.dtos.ApiResponse;
 import com.hipro.school.backend.dtos.AuthenticationRequest;
 import com.hipro.school.backend.dtos.ForgotPasswordRequest;
-import com.hipro.school.backend.dtos.PasswordRequest;
 import com.hipro.school.backend.dtos.RegisterRequest;
 import com.hipro.school.backend.dtos.UserAuthenticationResponse;
 import com.hipro.school.backend.dtos.VerificationRequest;
@@ -86,13 +85,6 @@ public class AuthenticationController {
 		log.info(">> forgetPassword({})", forgetPassword);
 		service.forgetPassword(forgetPassword);
 		return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
-	}
-
-	@Operation(summary = "Sets a new password", description = "Sets a new password for the user.")
-	@PostMapping("/set-password")
-	public ResponseEntity<Map<String, Object>> setPassword(@RequestBody PasswordRequest passwordRequest) {
-		log.info(">> setPassword for code: {}", passwordRequest.getCode());
-		return ResponseEntity.ok(service.setPassword(passwordRequest));
 	}
 
 	@Operation(summary = "Verifies a user account", description = "Verifies a user account.")

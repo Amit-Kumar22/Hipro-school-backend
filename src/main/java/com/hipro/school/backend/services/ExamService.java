@@ -59,7 +59,7 @@ public class ExamService {
 		// validateDuplicateSubjects(request.getSubjects());
 		Exam exam = Exam.builder().title(request.getTitle().trim()).examType(request.getExamType())
 				.description(StringUtils.hasText(request.getDescription()) ? request.getDescription().trim() : null)
-				.schoolClass(schoolClass).startDate(request.getStartDate()).endDate(request.getEndDate())
+				.schoolClass(schoolClass).grade(gradeOf(schoolClass)).startDate(request.getStartDate()).endDate(request.getEndDate())
 				.status(request.getStatus()).build();
 		examRepository.save(exam);
 		log.info("Exam created successfully. id: {}");
@@ -90,6 +90,7 @@ public class ExamService {
 		exam.setExamType(request.getExamType());
 		exam.setDescription(StringUtils.hasText(request.getDescription()) ? request.getDescription().trim() : null);
 		exam.setSchoolClass(schoolClass);
+		exam.setGrade(gradeOf(schoolClass));
 		exam.setStartDate(request.getStartDate());
 		exam.setEndDate(request.getEndDate());
 		validateStatusTransition(exam.getStatus(), request.getStatus());
@@ -124,6 +125,12 @@ public class ExamService {
 		if (examDate.isBefore(startDate) || examDate.isAfter(endDate)) {
 			throw new ServiceException("Subject exam date must be within exam start and end date");
 		}
+	}
+
+	/** The exam's grade is the class it is for; the column holds 15 characters. */
+	private static String gradeOf(SchoolClass schoolClass) {
+		String name = schoolClass.getClassName();
+		return name.length() > 15 ? name.substring(0, 15) : name;
 	}
 
 	private void validateDuplicateSubjects(List<ExamSubjectRequest> subjects) {
@@ -230,15 +237,14 @@ public class ExamService {
 		log.info("Successfully added subjects to exam: {}", examId);
 	}
 
-	public void deleteSubject(Long examSubjectId) {
-		log.info("Deleting exam subject: {}", examSubjectId);
-		ExamSubject examSubject = examSubjectRepository.findById(examSubjectId)
-				.orElseThrow(() -> new ResourceNotFoundException("Exam subject not found: " + examSubjectId));
-		Exam exam = examSubject.getExam();
+	/** Takes every subject off the exam, so a new schedule can be saved in their place. */
+	public void clearSubjects(Long examId) {
+		log.info("Clearing subjects of exam: {}", examId);
+		Exam exam = findExam(examId);
 		if (exam.getStatus() == ExamStatus.COMPLETED || exam.getStatus() == ExamStatus.CANCELLED) {
 			throw new ServiceException("Subject cannot be removed from a completed or cancelled exam");
 		}
-		examSubjectRepository.delete(examSubject);
-		log.info("Exam subject deleted successfully: {}", examSubjectId);
+		exam.getExamSubjects().clear();
+		examRepository.save(exam);
 	}
 }

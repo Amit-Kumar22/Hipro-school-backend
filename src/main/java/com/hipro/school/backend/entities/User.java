@@ -52,6 +52,11 @@ public class User implements UserDetails {
 	@JsonIgnore
 	private String password;
 
+	/** The password the school handed out, encrypted (IssuedPasswordCipher). Null once the user picks their own. */
+	@Column(name = "issued_password")
+	@JsonIgnore
+	private String issuedPassword;
+
 	@Column(length = 10)
 	@JsonIgnore
 	private String otp;

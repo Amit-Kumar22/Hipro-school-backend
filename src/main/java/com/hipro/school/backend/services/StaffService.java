@@ -1,8 +1,8 @@
 package com.hipro.school.backend.services;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.modelmapper.ModelMapper;
@@ -24,7 +24,6 @@ import com.hipro.school.backend.entities.User;
 import com.hipro.school.backend.enums.AccessAttributeName;
 import com.hipro.school.backend.exceptions.ResourceNotFoundException;
 import com.hipro.school.backend.repositories.AccessAttributeRepository;
-import com.hipro.school.backend.repositories.AccessPermissionRepository;
 import com.hipro.school.backend.repositories.StaffAccessControlRepository;
 import com.hipro.school.backend.repositories.UserRepository;
 
@@ -47,8 +46,6 @@ public class StaffService {
 	@Autowired
 	private AccessAttributeRepository accessAttributeRepository;
 
-	@Autowired
-	private AccessPermissionRepository accessPermissionRepository;
 
 	@Transactional
 	public PageResponse<StaffAccessControlResponse> getAllStaffPermission(Pageable pageable) {
@@ -72,102 +69,42 @@ public class StaffService {
 		return mapToResponse(sc);
 	}
 
+	/** Saves the full set of switches for a staff user, whether or not they had any before. */
 	@Transactional
-	public StaffAccessControl addStaffPermissions(StaffPermissionRequest dto) {
-		log.info("Adding staff permissions for user id: {}", dto.getUserId());
-
-		// 1. Validate User
+	public StaffAccessControl saveStaffPermissions(StaffPermissionRequest dto) {
+		log.info("Saving staff permissions for user id: {}", dto.getUserId());
 		User user = userRepository.findById(dto.getUserId())
-				.orElseThrow(() -> new RuntimeException("User not found with id: " + dto.getUserId()));
+				.orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + dto.getUserId()));
 
-		// 2. Create StaffAccessControl
-		StaffAccessControl accessControl = new StaffAccessControl();
-		accessControl.setStaff(user);
-		staffAccessControlRepository.save(accessControl);
+		StaffAccessControl accessControl = staffAccessControlRepository.findByStaff(user).orElseGet(() -> {
+			StaffAccessControl created = new StaffAccessControl();
+			created.setStaff(user);
+			return created;
+		});
 
-		// 3. Map Permissions
-		List<AccessPermission> permissionList = dto.getPermissions().stream().map(p -> {
-
-			AccessAttribute attribute = accessAttributeRepository.findById(p.getAttributeId())
-					.orElseThrow(() -> new RuntimeException("Attribute not found: " + p.getAttributeId()));
-
-			AccessPermission permission = new AccessPermission();
-			permission.setStaffAccessControl(accessControl);
-			permission.setAttribute(attribute);
-			permission.setCanAdd(p.isCanAdd());
-			permission.setCanUpdate(p.isCanUpdate());
-			permission.setCanDelete(p.isCanDelete());
-			permission.setCanRead(p.isCanRead());
-
-			return permission;
-		}).collect(Collectors.toList());
-
-		// 4. Save All Permissions
-		accessPermissionRepository.saveAll(permissionList);
-
-		accessControl.setPermissions(permissionList);
-		return accessControl;
-	}
-
-	@Transactional
-	public StaffAccessControl updateStaffPermissions(StaffPermissionRequest dto) {
-		log.info("Updating staff permissions for user id: {}", dto.getUserId());
-
-		// 1. Validate User
-		User user = userRepository.findById(dto.getUserId())
-				.orElseThrow(() -> new RuntimeException("User not found with id: " + dto.getUserId()));
-
-		// 2. Get Existing StaffAccessControl
-		StaffAccessControl accessControl = staffAccessControlRepository.findByStaff(user).orElseThrow(
-				() -> new RuntimeException("Staff access control not found for userId: " + dto.getUserId()));
-
-		// 3. Fetch Existing Permissions from DB
-		List<AccessPermission> existingPermissions = accessPermissionRepository.findByStaffAccessControl(accessControl);
-
-		// Convert existing permissions to Map(attributeId -> permission)
-		Map<Long, AccessPermission> existingMap = existingPermissions.stream()
+		// Change the entity's own list: Hibernate rejects a replaced one (orphanRemoval).
+		List<AccessPermission> permissions = accessControl.getPermissions();
+		Map<Long, AccessPermission> existing = permissions.stream()
 				.collect(Collectors.toMap(p -> p.getAttribute().getId(), p -> p));
+		Set<Long> requested = dto.getPermissions().stream().map(PermissionRequest::getAttributeId)
+				.collect(Collectors.toSet());
+		permissions.removeIf(p -> !requested.contains(p.getAttribute().getId()));
 
-		List<AccessPermission> updatedPermissions = new ArrayList<>();
-
-		// 4. Update or Insert Permissions
 		for (PermissionRequest p : dto.getPermissions()) {
-
-			AccessAttribute attribute = accessAttributeRepository.findById(p.getAttributeId())
-					.orElseThrow(() -> new RuntimeException("Attribute not found: " + p.getAttributeId()));
-
-			AccessPermission permission;
-
-			if (existingMap.containsKey(p.getAttributeId())) {
-				// Update existing permission
-				permission = existingMap.get(p.getAttributeId());
-			} else {
-				// Create new permission
-				permission = new AccessPermission();
-				permission.setStaffAccessControl(accessControl);
-				permission.setAttribute(attribute);
-			}
-
+			AccessPermission permission = existing.computeIfAbsent(p.getAttributeId(), attributeId -> {
+				AccessPermission created = new AccessPermission();
+				created.setStaffAccessControl(accessControl);
+				created.setAttribute(accessAttributeRepository.findById(attributeId)
+						.orElseThrow(() -> new ResourceNotFoundException("Attribute not found: " + attributeId)));
+				permissions.add(created);
+				return created;
+			});
 			permission.setCanAdd(p.isCanAdd());
 			permission.setCanUpdate(p.isCanUpdate());
 			permission.setCanDelete(p.isCanDelete());
 			permission.setCanRead(p.isCanRead());
-			updatedPermissions.add(permission);
 		}
-
-		// 5. OPTIONAL: Remove permissions not present in request
-		List<Long> requestAttributeIds = dto.getPermissions().stream().map(PermissionRequest::getAttributeId)
-				.collect(Collectors.toList());
-
-		List<AccessPermission> toDelete = existingPermissions.stream()
-				.filter(p -> !requestAttributeIds.contains(p.getAttribute().getId())).collect(Collectors.toList());
-
-		accessPermissionRepository.deleteAll(toDelete);
-
-		// 6. Save updated permissions
-		accessPermissionRepository.saveAll(updatedPermissions);
-		accessControl.setPermissions(updatedPermissions);
-		return accessControl;
+		return staffAccessControlRepository.save(accessControl);
 	}
 
 	@Transactional

@@ -1,5 +1,6 @@
 package com.hipro.school.backend.services;
 
+import com.hipro.school.backend.security.AccessGuard;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -69,8 +70,12 @@ public class AttendanceService {
 	@Autowired
 	private StudentRepository studentRepository;
 
+	@Autowired
+	private AccessGuard accessGuard;
+
 	public AttendanceVerifyResponse studentCheckIn(Long studentUserId, MarkAttendanceRequest request, String email) {
 		User studentUser = getUserById(studentUserId);
+		accessGuard.requireClassTeacherOf(studentUser);
 		return CheckIn(request, studentUser.getEmail(), email);
 	}
 
@@ -342,6 +347,7 @@ public class AttendanceService {
 	public PageResponse<Attendance> getAllAttendenceByUser(Pageable pageable, Long userId, LocalDate startDate,
 			LocalDate endDate) {
 		User user = getUserById(userId);
+		accessGuard.requireCanView(user);
 		Page<Attendance> page = attendanceRepository.findAttendanceByStaff(user, startDate, endDate, pageable);
 		return PageResponse.from(page);
 	}
@@ -394,8 +400,10 @@ public class AttendanceService {
 	}
 
 	public Attendance getById(Long id) {
-		return attendanceRepository.findById(id)
+		Attendance attendance = attendanceRepository.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("Attendance not found :: " + id));
+		accessGuard.requireCanView(attendance.getUser());
+		return attendance;
 	}
 
 	public Attendance getTodayByEmployeeAttendence(String email) {
@@ -413,6 +421,7 @@ public class AttendanceService {
 		LocalDate today = DateTimeUtils.todayDate();
 		log.info("=*=*=* timezone: {}", ZoneId.systemDefault());
 		User user = getUserById(studentUserId);
+		accessGuard.requireCanView(user);
 		return attendanceRepository.findByUserIdAndAttendanceDate(user.getId(), today)
 				.orElseThrow(() -> new ResourceNotFoundException(
 						"Attendance not found for user: " + studentUserId + " on date: " + today));
@@ -422,6 +431,7 @@ public class AttendanceService {
 	public PageResponse<UserResponse> getAllStudentByClassTeacher(String email, Pageable pageable) {
 		log.info("Fetching students for class teacher: {}", email);
 		User teacherUser = getUser(email);
+		accessGuard.requireOwnerOrAdmin(teacherUser);
 		SchoolClass schoolClass = classRepository.findByClassTeacherId(teacherUser.getId())
 				.orElseThrow(() -> new ResourceNotFoundException("Class detail not found."));
 
