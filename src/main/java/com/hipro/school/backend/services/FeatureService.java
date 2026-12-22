@@ -2,11 +2,13 @@ package com.hipro.school.backend.services;
 
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 
 import com.hipro.school.backend.entities.SchoolFeatureSetting;
 import com.hipro.school.backend.enums.SchoolFeature;
+import com.hipro.school.backend.exceptions.SchoolLockedException;
 import com.hipro.school.backend.exceptions.FeatureDisabledException;
 import com.hipro.school.backend.repositories.SchoolFeatureSettingRepository;
 
@@ -45,6 +47,18 @@ public class FeatureService {
 	public void requireEnabled(SchoolFeature feature) {
 		if (!isEnabled(feature)) {
 			throw new FeatureDisabledException(feature);
+		}
+	}
+
+	/** Roles that still sign in when the school has the website only (to edit it). */
+	public static final Set<String> WEBSITE_ROLES = Set.of("SUPERADMIN", "ADMIN", "PRINCIPAL");
+
+	public static final String WEBSITE_ONLY_MESSAGE = "This school's plan includes only its website, so the school app is not available. Please contact the school office.";
+
+	/** Without School management only the website's editors may use the app. */
+	public void requireAppAccess(String role) {
+		if (!WEBSITE_ROLES.contains(role) && !isEnabled(SchoolFeature.MANAGEMENT)) {
+			throw new SchoolLockedException(WEBSITE_ONLY_MESSAGE);
 		}
 	}
 

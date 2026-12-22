@@ -113,6 +113,9 @@ public class AuthenticationService {
 	@Autowired
 	private SubscriptionService subscriptionService;
 
+	@Autowired
+	private FeatureService featureService;
+
 	@Value("${origin.url}")
 	private String originUrl;
 
@@ -471,6 +474,7 @@ public class AuthenticationService {
 		validateUserStatus(user);
 		if (user.getRole() != Role.SUPERADMIN) {
 			subscriptionService.requireUnlocked();
+			featureService.requireAppAccess(user.getRole().name());
 		}
 		repository.markLoggedIn(user.getId(), LocalDateTime.now(ZoneId.of("Asia/Kolkata")));
 		var jwtToken = jwtService.generateToken(user);
