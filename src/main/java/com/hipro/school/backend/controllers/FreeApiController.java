@@ -20,6 +20,7 @@ import com.hipro.school.backend.entities.WebsiteColorTheme;
 import com.hipro.school.backend.entities.YouTubeTestimonial;
 import com.hipro.school.backend.enums.SchoolFeature;
 import com.hipro.school.backend.services.FeatureService;
+import com.hipro.school.backend.services.SubscriptionService;
 import com.hipro.school.backend.services.AboutUsService;
 import com.hipro.school.backend.services.AnnouncementService;
 import com.hipro.school.backend.services.ChatbotService;
@@ -38,6 +39,9 @@ public class FreeApiController {
 
 	@Autowired
 	private FeatureService featureService;
+
+	@Autowired
+	private SubscriptionService subscriptionService;
 
 	@Autowired
 	private WebsiteColorThemeService colorService;
@@ -72,6 +76,12 @@ public class FreeApiController {
 	@GetMapping("/features")
 	public ResponseEntity<Map<SchoolFeature, Boolean>> getFeatures() {
 		return ResponseEntity.ok(featureService.getAll());
+	}
+
+	@Operation(summary = "Whether the school is locked", description = "Lets the app show the company's message instead of a broken page; the end date is given only when it is near.")
+	@GetMapping("/subscription")
+	public ResponseEntity<SubscriptionService.PublicView> getSubscription() {
+		return ResponseEntity.ok(subscriptionService.getPublic());
 	}
 
 	@Operation(summary = "Get active color themes")

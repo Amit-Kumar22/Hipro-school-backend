@@ -2,6 +2,7 @@ package com.hipro.school.backend.services;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -108,6 +109,9 @@ public class AuthenticationService {
 
 	@Autowired
 	private IssuedPasswordCipher issuedPasswordCipher;
+
+	@Autowired
+	private SubscriptionService subscriptionService;
 
 	@Value("${origin.url}")
 	private String originUrl;
@@ -465,6 +469,10 @@ public class AuthenticationService {
 				.authenticate(new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword()));
 		var user = repository.findByEmail(request.getEmail()).orElseThrow();
 		validateUserStatus(user);
+		if (user.getRole() != Role.SUPERADMIN) {
+			subscriptionService.requireUnlocked();
+		}
+		repository.markLoggedIn(user.getId(), LocalDateTime.now(ZoneId.of("Asia/Kolkata")));
 		var jwtToken = jwtService.generateToken(user);
 		// revokeAllUserTokens(user);
 		// saveUserToken(user, jwtToken);

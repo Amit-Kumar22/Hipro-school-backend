@@ -70,6 +70,10 @@ public class User implements UserDetails {
 
 	private LocalDateTime createdAt = LocalDateTime.now();
 
+	@Column(name = "last_login_at")
+	@JsonIgnore
+	private LocalDateTime lastLoginAt;
+
 	@OneToMany(mappedBy = "user", fetch = FetchType.EAGER)
 	@JsonIgnore
 	private List<Token> tokens;

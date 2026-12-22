@@ -1,5 +1,6 @@
 package com.hipro.school.backend.repositories;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -7,8 +8,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.hipro.school.backend.entities.Role;
 import com.hipro.school.backend.entities.User;
@@ -56,4 +59,19 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
 
 	@Query("SELECT COUNT(u) FROM User u WHERE u.status = :status")
 	long countByStatus(@Param("status") com.hipro.school.backend.enums.UserStatus status);
+
+	long countByRole(Role role);
+
+	/** The school's own users; the company's Super Admin is not counted. */
+	@Query("SELECT COUNT(u) FROM User u WHERE u.lastLoginAt >= :since AND u.role <> com.hipro.school.backend.entities.Role.SUPERADMIN")
+	long countLoginsSince(@Param("since") LocalDateTime since);
+
+	@Query("SELECT MAX(u.lastLoginAt) FROM User u WHERE u.role <> com.hipro.school.backend.entities.Role.SUPERADMIN")
+	LocalDateTime findLastLogin();
+
+	/** Only this column, so a login never writes over anything else of the user. */
+	@Modifying
+	@Transactional
+	@Query("UPDATE User u SET u.lastLoginAt = :at WHERE u.id = :id")
+	void markLoggedIn(@Param("id") Long id, @Param("at") LocalDateTime at);
 }

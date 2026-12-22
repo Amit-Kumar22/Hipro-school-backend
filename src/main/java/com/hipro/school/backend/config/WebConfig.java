@@ -22,8 +22,13 @@ public class WebConfig implements WebMvcConfigurer {
 	@Autowired
 	private FeatureInterceptor featureInterceptor;
 
+	@Autowired
+	private SubscriptionInterceptor subscriptionInterceptor;
+
 	@Override
 	public void addInterceptors(InterceptorRegistry registry) {
+		registry.addInterceptor(subscriptionInterceptor).addPathPatterns("/v1/**")
+				.excludePathPatterns("/v1/company/**", "/v1/free/**", "/v1/auth/**");
 		registry.addInterceptor(featureInterceptor).addPathPatterns("/v1/**");
 	}
 

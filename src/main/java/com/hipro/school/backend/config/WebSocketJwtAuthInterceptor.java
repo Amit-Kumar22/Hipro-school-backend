@@ -16,6 +16,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.stereotype.Component;
 
 import com.hipro.school.backend.security.JwtService;
+import com.hipro.school.backend.services.SubscriptionService;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +27,7 @@ import lombok.extern.slf4j.Slf4j;
 public class WebSocketJwtAuthInterceptor implements ChannelInterceptor {
 
 	private final JwtService jwtService;
+	private final SubscriptionService subscriptionService;
 	private final UserDetailsService userDetailsService;
 	private final ConversationMemberRepository memberRepository;
 
@@ -56,6 +58,11 @@ public class WebSocketJwtAuthInterceptor implements ChannelInterceptor {
 					log.warn("WebSocket JWT authentication failed: {}", e.getMessage());
 				}
 			}
+		}
+		// A locked school's chat stops too; signing in is already refused.
+		if (accessor != null && subscriptionService.isLocked() && (StompCommand.SUBSCRIBE.equals(accessor.getCommand())
+				|| StompCommand.SEND.equals(accessor.getCommand()))) {
+			return null;
 		}
 		if (accessor != null && StompCommand.SUBSCRIBE.equals(accessor.getCommand()) && !isMember(accessor)) {
 			log.warn("Refused subscription to {}", accessor.getDestination());

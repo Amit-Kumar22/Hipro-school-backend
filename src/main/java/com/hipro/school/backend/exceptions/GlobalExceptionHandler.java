@@ -43,6 +43,12 @@ public class GlobalExceptionHandler {
 				HttpStatus.FORBIDDEN);
 	}
 
+	@ExceptionHandler(SchoolLockedException.class)
+	public ResponseEntity<ErrorDetails> handleSchoolLocked(SchoolLockedException ex, WebRequest webRequest) {
+		return new ResponseEntity<>(new ErrorDetails(new Date(), ex.getMessage(), webRequest.getDescription(false)),
+				HttpStatus.LOCKED);
+	}
+
 	@ExceptionHandler(ServiceException.class)
 	public ResponseEntity<Object> handleConflictException(ServiceException ex, WebRequest webRequest) {
 		ErrorDetails errorDetails = new ErrorDetails(new Date(), ex.getMessage(), webRequest.getDescription(false));

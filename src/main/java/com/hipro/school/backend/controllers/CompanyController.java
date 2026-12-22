@@ -14,9 +14,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.hipro.school.backend.dtos.CompanyAdminRequest;
+import com.hipro.school.backend.dtos.CompanySubscriptionRequest;
 import com.hipro.school.backend.enums.SchoolFeature;
 import com.hipro.school.backend.services.CompanyService;
 import com.hipro.school.backend.services.FeatureService;
+import com.hipro.school.backend.services.SubscriptionService;
 
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
@@ -31,6 +33,7 @@ public class CompanyController {
 
 	private final CompanyService companyService;
 	private final FeatureService featureService;
+	private final SubscriptionService subscriptionService;
 
 	@GetMapping("/status")
 	public CompanyService.Status getStatus() {
@@ -40,6 +43,12 @@ public class CompanyController {
 	@PutMapping("/features/{feature}")
 	public CompanyService.Status setFeature(@PathVariable SchoolFeature feature, @RequestParam boolean enabled) {
 		featureService.setEnabled(feature, enabled);
+		return companyService.getStatus();
+	}
+
+	@PutMapping("/subscription")
+	public CompanyService.Status setSubscription(@Valid @RequestBody CompanySubscriptionRequest request) {
+		subscriptionService.update(request);
 		return companyService.getStatus();
 	}
 

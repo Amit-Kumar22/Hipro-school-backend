@@ -37,11 +37,15 @@ public class CompanyService {
 	private final TeacherRepository teacherRepository;
 	private final UserRepository userRepository;
 	private final PasswordEncoder passwordEncoder;
+	private final SubscriptionService subscriptionService;
+	private final UsageService usageService;
 
 	public record FeatureView(String key, String label, String description, boolean enabled) {
 	}
 
-	public record Status(String schoolName, long students, long teachers, List<FeatureView> features) {
+	/** students and teachers stay at the top level for panels that read only those. */
+	public record Status(String schoolName, long students, long teachers, List<FeatureView> features,
+			SubscriptionService.View subscription, UsageService.Usage usage) {
 	}
 
 	public record AdminView(Long id, String name, String email, String phone, Role role, UserStatus status) {
@@ -58,7 +62,8 @@ public class CompanyService {
 		String name = schoolRepository.findAll().stream().findFirst().map(s -> s.getSchoolName()).orElse(null);
 		List<FeatureView> features = Arrays.stream(SchoolFeature.values())
 				.map(f -> new FeatureView(f.name(), f.getLabel(), f.getDescription(), featureService.isEnabled(f))).toList();
-		return new Status(name, studentRepository.count(), teacherRepository.count(), features);
+		UsageService.Usage usage = usageService.get();
+		return new Status(name, usage.students(), usage.teachers(), features, subscriptionService.get(), usage);
 	}
 
 	@Transactional(readOnly = true)
