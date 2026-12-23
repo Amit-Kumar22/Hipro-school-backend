@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.hipro.school.backend.dtos.CompanyAdminRequest;
+import com.hipro.school.backend.dtos.CompanyProfileRequest;
+import com.hipro.school.backend.entities.School;
 import com.hipro.school.backend.entities.Role;
 import com.hipro.school.backend.entities.User;
 import com.hipro.school.backend.enums.SchoolFeature;
@@ -64,6 +66,25 @@ public class CompanyService {
 				.map(f -> new FeatureView(f.name(), f.getLabel(), f.getDescription(), featureService.isEnabled(f))).toList();
 		UsageService.Usage usage = usageService.get();
 		return new Status(name, usage.students(), usage.teachers(), features, subscriptionService.get(), usage);
+	}
+
+	/** Creates the school's record on a new school (owned by its first admin) or renames it. */
+	@Transactional
+	public void setProfile(CompanyProfileRequest request) {
+		School school = schoolRepository.findAll().stream().findFirst().orElseGet(() -> {
+			User owner = ADMIN_ROLES.stream().flatMap(role -> userRepository.findAllByRole(role).stream()).findFirst()
+					.orElseThrow(() -> new ServiceException("Add the school's first admin before its details."));
+			School created = new School();
+			created.setUser(owner);
+			created.setSchoolCode("SCH" + System.currentTimeMillis() % 1_000_000);
+			return created;
+		});
+		school.setSchoolName(request.getSchoolName().trim());
+		if (request.getEmailDomain() != null && !request.getEmailDomain().isBlank()) {
+			school.setEmailDomain(request.getEmailDomain().trim());
+		}
+		schoolRepository.save(school);
+		log.info("School details set by the company: {}", school.getSchoolName());
 	}
 
 	@Transactional(readOnly = true)

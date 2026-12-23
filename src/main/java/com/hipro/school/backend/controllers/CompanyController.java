@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.hipro.school.backend.dtos.CompanyAdminRequest;
+import com.hipro.school.backend.dtos.CompanyProfileRequest;
 import com.hipro.school.backend.dtos.CompanySubscriptionRequest;
 import com.hipro.school.backend.enums.SchoolFeature;
 import com.hipro.school.backend.services.CompanyService;
@@ -49,6 +50,12 @@ public class CompanyController {
 	@PutMapping("/subscription")
 	public CompanyService.Status setSubscription(@Valid @RequestBody CompanySubscriptionRequest request) {
 		subscriptionService.update(request);
+		return companyService.getStatus();
+	}
+
+	@PutMapping("/profile")
+	public CompanyService.Status setProfile(@Valid @RequestBody CompanyProfileRequest request) {
+		companyService.setProfile(request);
 		return companyService.getStatus();
 	}
 
